@@ -5,6 +5,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
+use crate::audio_engine::AudioProfileSettings;
+use crate::mouse_protocol::{MouseButtonBinding, MouseConfig};
 use crate::protocol::GeneralSettings;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -20,6 +22,12 @@ pub struct KeyboardProfile {
     pub keymap: Option<Vec<u8>>,
     #[serde(default)]
     pub advanced_keys: Option<Vec<u8>>,
+    #[serde(default)]
+    pub mouse_config: Option<MouseConfig>,
+    #[serde(default)]
+    pub mouse_buttons: Option<Vec<MouseButtonBinding>>,
+    #[serde(default)]
+    pub audio: Option<AudioProfileSettings>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -163,7 +171,33 @@ mod tests {
             custom_rgb: vec![0; 225],
             keymap: None,
             advanced_keys: None,
+            mouse_config: None,
+            mouse_buttons: None,
+            audio: None,
         }
+    }
+
+    #[test]
+    fn unified_profile_is_backwards_compatible_with_legacy_json() {
+        let mut legacy_prof = sample_profile("p1", "Legacy");
+        let json = serde_json::to_string(&legacy_prof).unwrap();
+        let parsed: KeyboardProfile = serde_json::from_str(&json).unwrap();
+        assert!(parsed.mouse_config.is_none());
+        assert!(parsed.audio.is_none());
+
+        let mut mc = MouseConfig::default();
+        mc.set_dpi(0, 1600);
+        mc.set_motion_sync(true);
+        let mut aud = AudioProfileSettings::default();
+        aud.apply_on_switch = true;
+        aud.output_volume_percent = 65.0;
+        legacy_prof.mouse_config = Some(mc.clone());
+        legacy_prof.audio = Some(aud.clone());
+
+        let json2 = serde_json::to_string(&legacy_prof).unwrap();
+        let parsed2: KeyboardProfile = serde_json::from_str(&json2).unwrap();
+        assert_eq!(parsed2.mouse_config.unwrap().dpi(0), 1600);
+        assert_eq!(parsed2.audio.unwrap().output_volume_percent, 65.0);
     }
 
     #[test]

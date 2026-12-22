@@ -385,10 +385,18 @@ pub fn parse_buttons_response(resp: &[u8]) -> [MouseButtonBinding; 8] {
     let mut out = default_mouse_buttons();
     if resp.len() >= 40 {
         for (i, slot) in out.iter_mut().enumerate() {
-            slot.kind = resp[8 + i * 4];
-            slot.code1 = resp[8 + i * 4 + 1];
-            slot.code2 = resp[8 + i * 4 + 2];
-            slot.code3 = resp[8 + i * 4 + 3];
+            let kind = resp[8 + i * 4];
+            let code1 = resp[8 + i * 4 + 1];
+            let code2 = resp[8 + i * 4 + 2];
+            let code3 = resp[8 + i * 4 + 3];
+            // Factory-uninitialized flash returns 0xFF 0xFF 0xFF 0xFF (or all 0x00); keep factory defaults.
+            if kind == 0xFF || (kind == 0 && code1 == 0 && code2 == 0 && code3 == 0) {
+                continue;
+            }
+            slot.kind = kind;
+            slot.code1 = code1;
+            slot.code2 = code2;
+            slot.code3 = code3;
         }
     }
     out

@@ -16,10 +16,13 @@ pub struct AudioEndpointSnapshot {
     pub sample_rate_hz: u32,
     pub bits_per_sample: u16,
     pub hardware_controls: Vec<String>,
+    pub hardware_agc: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
 pub struct AppAudioSession {
+    pub endpoint_id: String,
+    pub endpoint_name: String,
     pub pid: u32,
     pub name: String,
     pub volume_percent: f32,
@@ -141,10 +144,10 @@ mod win_impl {
                         read_endpoint_volume(&dev);
                     let peak_level = read_endpoint_peak(&dev);
                     let (sample_rate_hz, bits_per_sample) = read_endpoint_format(&dev);
-                    let hardware_controls = if include_topology {
+                    let (hardware_controls, hardware_agc) = if include_topology {
                         probe_device_topology(&dev)
                     } else {
-                        Vec::new()
+                        (Vec::new(), read_endpoint_agc(&dev))
                     };
 
                     out.push(AudioEndpointSnapshot {
@@ -162,6 +165,7 @@ mod win_impl {
                         sample_rate_hz,
                         bits_per_sample,
                         hardware_controls,
+                        hardware_agc,
                     });
                 }
             }
@@ -174,60 +178,60 @@ mod win_impl {
             &self,
             renders: &[AudioEndpointSnapshot],
         ) -> Vec<AppAudioSession> {
-            let mut out = Vec::new();
-            let target_id = renders
-                .iter()
-                .find(|r| r.is_l80)
-                .or_else(|| renders.iter().find(|r| r.is_default))
-                .map(|r| r.id.as_str());
-            let Some(tid) = target_id else {
-                return out;
-            };
-            unsafe {
-                let wide: Vec<u16> = tid.encode_utf16().chain(std::iter::once(0)).collect();
-                let Ok(dev) = self.enumerator.GetDevice(PCWSTR(wide.as_ptr())) else {
-                    return out;
-                };
-                let Ok(mgr) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
-                    return out;
-                };
-                let Ok(senum) = mgr.GetSessionEnumerator() else {
-                    return out;
-                };
-                let count = senum.GetCount().unwrap_or(0);
-                for i in 0..count {
-                    let Ok(ctrl) = senum.GetSession(i) else { continue };
-                    let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+            let mut out: Vec<AppAudioSession> = Vec::new();
+            for ep in renders {
+                unsafe {
+                    let wide: Vec<u16> = ep.id.encode_utf16().chain(std::iter::once(0)).collect();
+                    let Ok(dev) = self.enumerator.GetDevice(PCWSTR(wide.as_ptr())) else {
                         continue;
                     };
-                    let pid = ctrl2.GetProcessId().unwrap_or(0);
-                    if pid == 0 {
-                        continue; // skip system sounds placeholder
-                    }
-                    let name = process_name_for_pid(pid).unwrap_or_else(|| format!("PID {}", pid));
-                    let Ok(vol) = ctrl.cast::<ISimpleAudioVolume>() else {
+                    let Ok(mgr) = dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else {
                         continue;
                     };
-                    let volume_percent = vol.GetMasterVolume().unwrap_or(1.0) * 100.0;
-                    let muted = vol.GetMute().map(|b| b.as_bool()).unwrap_or(false);
-                    let peak_level = ctrl
-                        .cast::<IAudioMeterInformation>()
-                        .ok()
-                        .and_then(|m| m.GetPeakValue().ok())
-                        .unwrap_or(0.0);
-
-                    if let Some(existing) = out.iter_mut().find(|s: &&mut AppAudioSession| s.pid == pid) {
-                        if peak_level > existing.peak_level {
-                            existing.peak_level = peak_level;
+                    let Ok(senum) = mgr.GetSessionEnumerator() else {
+                        continue;
+                    };
+                    let count = senum.GetCount().unwrap_or(0);
+                    for i in 0..count {
+                        let Ok(ctrl) = senum.GetSession(i) else { continue };
+                        let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+                            continue;
+                        };
+                        let pid = ctrl2.GetProcessId().unwrap_or(0);
+                        if pid == 0 {
+                            continue;
                         }
-                    } else {
-                        out.push(AppAudioSession {
-                            pid,
-                            name,
-                            volume_percent,
-                            muted,
-                            peak_level,
-                        });
+                        let name =
+                            process_name_for_pid(pid).unwrap_or_else(|| format!("PID {}", pid));
+                        let Ok(vol) = ctrl.cast::<ISimpleAudioVolume>() else {
+                            continue;
+                        };
+                        let volume_percent = vol.GetMasterVolume().unwrap_or(1.0) * 100.0;
+                        let muted = vol.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                        let peak_level = ctrl
+                            .cast::<IAudioMeterInformation>()
+                            .ok()
+                            .and_then(|m| m.GetPeakValue().ok())
+                            .unwrap_or(0.0);
+
+                        if let Some(existing) = out
+                            .iter_mut()
+                            .find(|s| s.pid == pid && s.endpoint_id == ep.id)
+                        {
+                            if peak_level > existing.peak_level {
+                                existing.peak_level = peak_level;
+                            }
+                        } else {
+                            out.push(AppAudioSession {
+                                endpoint_id: ep.id.clone(),
+                                endpoint_name: ep.name.clone(),
+                                pid,
+                                name,
+                                volume_percent,
+                                muted,
+                                peak_level,
+                            });
+                        }
                     }
                 }
             }
@@ -279,17 +283,15 @@ mod win_impl {
             }
         }
 
-        pub fn set_session_volume(&self, pid: u32, percent: f32, muted: bool) -> Result<(), String> {
-            let renders = self.list_endpoints(false, false);
-            let target_id = renders
-                .iter()
-                .find(|r| r.is_l80)
-                .or_else(|| renders.iter().find(|r| r.is_default))
-                .map(|r| r.id.clone())
-                .ok_or_else(|| "Nenhum dispositivo de saída ativo".to_string())?;
-
+        pub fn set_session_volume(
+            &self,
+            endpoint_id: &str,
+            pid: u32,
+            percent: f32,
+            muted: bool,
+        ) -> Result<(), String> {
             unsafe {
-                let dev = self.get_device_by_id(&target_id)?;
+                let dev = self.get_device_by_id(endpoint_id)?;
                 let mgr = dev
                     .Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)
                     .map_err(|e| e.to_string())?;
@@ -312,6 +314,17 @@ mod win_impl {
                 }
             }
             Ok(())
+        }
+
+        pub fn set_endpoint_agc(&self, endpoint_id: &str, enabled: bool) -> Result<(), String> {
+            unsafe {
+                let dev = self.get_device_by_id(endpoint_id)?;
+                let Some(agc) = find_agc_interface(&dev) else {
+                    return Err("Dispositivo não expõe Hardware AGC".to_string());
+                };
+                agc.SetEnabled(enabled, std::ptr::null())
+                    .map_err(|e| format!("Falha ao alterar Hardware AGC: {}", e))
+            }
         }
 
         pub fn apply_profile(&self, settings: &AudioProfileSettings) -> Result<(), String> {
@@ -415,14 +428,23 @@ mod win_impl {
         (rate, bits)
     }
 
-    /// Probes the USB Audio Class `IDeviceTopology` graph (both endpoint and connected adapter)
-    /// to see if the headset hardware exposes Bass, Midrange, Treble, Loudness, or AGC units.
-    unsafe fn probe_device_topology(dev: &IMMDevice) -> Vec<String> {
-        let mut found = Vec::new();
-        let Ok(ep_topo) = dev.Activate::<IDeviceTopology>(CLSCTX_ALL, None) else {
-            return found;
-        };
+    unsafe fn activate_part_interface<T: Interface>(part: &IPart) -> Option<T> {
+        let mut ptr: *mut std::ffi::c_void = std::ptr::null_mut();
+        if part
+            .Activate(CLSCTX_ALL.0, &T::IID, Some(&mut ptr))
+            .is_ok()
+            && !ptr.is_null()
+        {
+            Some(T::from_raw(ptr))
+        } else {
+            None
+        }
+    }
 
+    unsafe fn collect_topologies(dev: &IMMDevice) -> Vec<IDeviceTopology> {
+        let Ok(ep_topo) = dev.Activate::<IDeviceTopology>(CLSCTX_ALL, None) else {
+            return Vec::new();
+        };
         let mut topologies = vec![ep_topo.clone()];
         if let Ok(conn) = ep_topo.GetConnector(0) {
             if let Ok(peer) = conn.GetConnectedTo() {
@@ -433,34 +455,66 @@ mod win_impl {
                 }
             }
         }
+        topologies
+    }
 
-        for topo in topologies {
+    unsafe fn find_agc_interface(dev: &IMMDevice) -> Option<IAudioAutoGainControl> {
+        for topo in collect_topologies(dev) {
             let Ok(subunits) = topo.GetSubunitCount() else {
                 continue;
             };
             for i in 0..subunits {
                 let Ok(sub) = topo.GetSubunit(i) else { continue };
                 let Ok(part) = sub.cast::<IPart>() else { continue };
-                if part.Activate::<IAudioAutoGainControl>(CLSCTX_ALL.0).is_ok() {
-                    found.push("Hardware AGC".to_string());
+                if let Some(agc) = activate_part_interface::<IAudioAutoGainControl>(&part) {
+                    return Some(agc);
                 }
-                if part.Activate::<IAudioLoudness>(CLSCTX_ALL.0).is_ok() {
+            }
+        }
+        None
+    }
+
+    unsafe fn read_endpoint_agc(dev: &IMMDevice) -> Option<bool> {
+        let agc = find_agc_interface(dev)?;
+        agc.GetEnabled().ok().map(|b| b.as_bool())
+    }
+
+    /// Probes the USB Audio Class `IDeviceTopology` graph (both endpoint and connected adapter)
+    /// to see if the headset hardware exposes Bass, Midrange, Treble, Loudness, or AGC units.
+    unsafe fn probe_device_topology(dev: &IMMDevice) -> (Vec<String>, Option<bool>) {
+        let mut found = Vec::new();
+        let mut agc_state = None;
+
+        for topo in collect_topologies(dev) {
+            let Ok(subunits) = topo.GetSubunitCount() else {
+                continue;
+            };
+            for i in 0..subunits {
+                let Ok(sub) = topo.GetSubunit(i) else { continue };
+                let Ok(part) = sub.cast::<IPart>() else { continue };
+                if let Some(agc) = activate_part_interface::<IAudioAutoGainControl>(&part) {
+                    found.push("Hardware AGC".to_string());
+                    if agc_state.is_none() {
+                        agc_state = agc.GetEnabled().ok().map(|b| b.as_bool());
+                    }
+                }
+                if activate_part_interface::<IAudioLoudness>(&part).is_some() {
                     found.push("Hardware Loudness".to_string());
                 }
-                if part.Activate::<IAudioBass>(CLSCTX_ALL.0).is_ok() {
+                if activate_part_interface::<IAudioBass>(&part).is_some() {
                     found.push("Hardware Bass".to_string());
                 }
-                if part.Activate::<IAudioMidrange>(CLSCTX_ALL.0).is_ok() {
+                if activate_part_interface::<IAudioMidrange>(&part).is_some() {
                     found.push("Hardware Midrange".to_string());
                 }
-                if part.Activate::<IAudioTreble>(CLSCTX_ALL.0).is_ok() {
+                if activate_part_interface::<IAudioTreble>(&part).is_some() {
                     found.push("Hardware Treble".to_string());
                 }
             }
         }
         found.sort();
         found.dedup();
-        found
+        (found, agc_state)
     }
 
     unsafe fn process_name_for_pid(pid: u32) -> Option<String> {
