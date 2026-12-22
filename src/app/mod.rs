@@ -250,32 +250,21 @@ impl VirgoProApp {
         let _ = cmd_tx.send(WorkerCmd::MouseConnect);
         let _ = cmd_tx.send(WorkerCmd::AudioRefresh);
 
-        let mut selected = HashSet::new();
-        selected.insert(17); // W selected by default
-
-        let default_new_rule_prof = config
-            .profiles
-            .first()
-            .map(|p| p.id.clone())
-            .unwrap_or_default();
-
-        Self::with_state(
-            config,
-            tray,
-            cmd_tx,
-            evt_rx,
-            selected,
-            default_new_rule_prof,
-        )
+        Self::with_state(config, tray, cmd_tx, evt_rx)
     }
+
     fn with_state(
         config: AppConfig,
         tray: Option<SystemTrayController>,
         cmd_tx: Sender<WorkerCmd>,
         evt_rx: Receiver<WorkerEvent>,
-        selected: HashSet<u8>,
-        default_new_rule_prof: String,
     ) -> Self {
+        let selected = HashSet::from([17]); // W
+        let default_new_rule_prof = config
+            .profiles
+            .first()
+            .map(|p| p.id.clone())
+            .unwrap_or_default();
         Self {
             cmd_tx,
             evt_rx,

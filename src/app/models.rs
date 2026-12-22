@@ -490,3 +490,28 @@ pub(super) fn device_view(
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn mouse_buttons_are_pickable_and_occluded_surfaces_are_hidden() {
+        let model = mouse();
+        let size = [368, 275];
+        let render = |yaw| {
+            model.render(
+                Camera::new(pos2(184., 137.), 65., yaw, 0.74, 14.),
+                None,
+                size,
+            )
+        };
+        let front = render(-0.76);
+        for button in 0..6 {
+            let count = front.parts.iter().filter(|&&part| part == button).count();
+            assert!(count > 25, "button {button} has {count} visible pixels");
+        }
+        let back = render(0.92);
+        assert!(!back.parts.contains(&3));
+        assert_eq!(front.image.pixels[0], Color32::TRANSPARENT);
+    }
+}

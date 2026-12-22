@@ -66,6 +66,7 @@ impl VirgoProApp {
             cols[1].vertical(|ui| {
                 // Per-Profile Audio Automation Card
                 card_frame().show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
                     section_header(
                         ui,
                         "Áudio por perfil",

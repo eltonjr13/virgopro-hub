@@ -202,6 +202,8 @@ impl VirgoProApp {
                     let is_active = i == active_idx;
                     let col = stage_colors[i % stage_colors.len()];
                     sub_card_frame(is_active).show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.spacing_mut().slider_width=(ui.available_width()-190.).max(120.);
                         ui.horizontal(|ui| {
                             if ui
                                 .add(

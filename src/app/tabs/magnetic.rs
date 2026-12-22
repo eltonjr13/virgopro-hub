@@ -88,7 +88,6 @@ impl VirgoProApp {
                 ui.separator();
                 ui.label(RichText::new("Ajustes rápidos").strong().size(12.5));
                 ui.add_space(4.0);
-                ui.horizontal_wrapped(|ui| {
                     ui.add_enabled_ui(self.connected, |ui| {
                         ui.horizontal_wrapped(|ui| {
                         let fps_label = format!(
@@ -136,7 +135,6 @@ impl VirgoProApp {
                             );
                         }
                     });
-                });
                 });
             });
 

@@ -9,11 +9,7 @@ fn brand(ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 49.), Sense::hover());
     let p = ui.painter();
     let o = r.left_center() + vec2(7., -14.);
-    for path in [
-        &[(0., 28.), (6., 0.), (13., 0.), (7., 28.)][..],
-        &[(10., 16.), (11., 9.), (23., 0.), (33., 0.)],
-        &[(10., 17.), (16., 12.), (28., 28.), (18., 28.)],
-    ] {
+    for path in crate::tray::MARK {
         p.add(Shape::convex_polygon(
             path.iter().map(|&(x, y)| o + vec2(x, y)).collect(),
             ACCENT,
@@ -238,6 +234,7 @@ impl VirgoProApp {
                 "AJAZZ AJ139 V2 MC",
                 Some((self.mouse_connected, self.mouse_status.clone())),
             ),
+            ActiveTab::Audio if self.studio.show_mic => ("Áudio", None),
             ActiveTab::Audio => ("Áudio", Some((l80, "Headset L80".into()))),
             ActiveTab::Profiles => ("Perfis", None),
             ActiveTab::System => ("Sistema", None),
@@ -364,6 +361,7 @@ impl VirgoProApp {
         egui::TopBottomPanel::bottom("status").frame(Frame::new().fill(BG_SIDEBAR).inner_margin(Margin::symmetric(22,7))).show(ctx,|ui|{
             ui.horizontal(|ui|{
                 let hint=match self.active_tab{
+                    _ if self.active_tab.shows_keyboard_canvas() && self.studio.orbit => "Arraste para girar. Clique em Girar novamente para editar as teclas.",
                     ActiveTab::Mouse=>"Arraste o mouse 3D para girar. Clique em um botão para remapeá-lo.",
                     ActiveTab::Audio=>"Arraste para girar. Clique duas vezes para restaurar a vista.",
                     ActiveTab::Profiles=>"Vincule perfis a aplicativos para alternar os ajustes automaticamente.",

@@ -552,3 +552,31 @@ impl VirgoProApp {
         Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn projected_key_centers_select_one_physical_key_in_every_view() {
+        let area = Rect::from_min_size(pos2(13., 26.), vec2(842., 298.));
+        for (top, offset) in [
+            (true, Vec2::ZERO),
+            (false, Vec2::ZERO),
+            (false, vec2(0.3, 0.19)),
+            (false, vec2(-0.16, -0.48)),
+        ] {
+            let cam = keyboard_camera(area, top, offset);
+            let faces: Vec<_> = keys().map(|r| cam.face(r, 0.245)).collect();
+            assert_eq!(faces.len(), VIRGOPRO_KEYS.len());
+            for (i, r) in keys().enumerate() {
+                let pt = cam.project([r.center().x, r.center().y, 0.245]);
+                assert!(area.contains(pt));
+                let box_at_center = Rect::from_center_size(pt, vec2(4., 4.));
+                for (j, &q) in faces.iter().enumerate() {
+                    assert_eq!(inside(q, pt), i == j, "click {i} against {j}");
+                    assert_eq!(intersects(q, box_at_center), i == j, "drag {i} against {j}");
+                }
+            }
+        }
+    }
+}

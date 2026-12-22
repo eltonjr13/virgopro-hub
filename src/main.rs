@@ -27,6 +27,7 @@ fn main() {
 
     let native_options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
+            .with_icon(eframe::egui::IconData{rgba:tray::mark_rgba(),width:32,height:32})
             .with_title("kaoz.hard  /  VirgoPro Hub")
             .with_inner_size([1340.0, 860.0])
             .with_min_inner_size([1080.0, 680.0]),
