@@ -2,6 +2,7 @@
 
 mod app;
 mod hid_driver;
+mod input_lab;
 mod layout;
 mod profiles;
 mod protocol;

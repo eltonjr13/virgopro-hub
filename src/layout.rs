@@ -586,3 +586,17 @@ pub fn key_label(index: u8) -> String {
         .map(|k| k.label.to_string())
         .unwrap_or_else(|| format!("#{}", index))
 }
+
+pub fn action_label(code_type: u8, hid_code: u8) -> String {
+    let want_mod = code_type == 2;
+    if let Some(k) = VIRGOPRO_KEYS
+        .iter()
+        .find(|k| k.is_modifier == want_mod && k.hid_usage == hid_code)
+    {
+        return k.label.to_string();
+    }
+    if code_type == 3 {
+        return format!("Mouse 0x{:02X}", hid_code);
+    }
+    format!("HID 0x{:02X}", hid_code)
+}
