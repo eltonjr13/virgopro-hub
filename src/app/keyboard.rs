@@ -280,42 +280,143 @@ impl VirgoProApp {
         let solid = |q: Quad, k: f32, fill, edge| {
             p.add(Shape::convex_polygon(bevel(q, k), fill, edge));
         };
+        // Draw any 4-corner wall as 2 explicit triangles to guarantee zero non-convex spikes
+        let tri_quad = |q: Quad, fill: Color32| {
+            let mut m = egui::Mesh::default();
+            for pt in q {
+                m.colored_vertex(pt, fill);
+            }
+            m.add_triangle(0, 1, 2);
+            m.add_triangle(0, 2, 3);
+            p.add(Shape::mesh(m));
+        };
+        // Deep grounded contact shadow under the case
         for i in (0..10).rev() {
             let shade = cam
-                .face(board.expand(i as f32 * 0.027), -0.33)
-                .map(|pt| pt + vec2(0., 6.));
-            solid(shade, 10., Color32::from_black_alpha(26), Stroke::NONE);
+                .face(board.expand(i as f32 * 0.030), -0.34)
+                .map(|pt| pt + vec2(0., 7.));
+            solid(shade, 10., Color32::from_black_alpha(28), Stroke::NONE);
         }
-        for j in (0..=12).rev() {
-            let v = if j == 11 { 58 } else { 23 + (12 - j) * 2 };
+
+        // Iconic Virgo Pro left-side woven strap with dark bracket & 2 metallic rivets
+        {
+            let bx = board.left();
+            let strap_y0 = -1.22;
+            let strap_y1 = -0.14;
+            // Dark mounting bracket jutting slightly off the left case wall
+            let br_rect = Rect::from_min_max(
+                pos2(bx - 0.24, strap_y0 - 0.06),
+                pos2(bx + 0.06, strap_y1 + 0.06),
+            );
+            for j in (0..=4).rev() {
+                let z = -0.14 + j as f32 * 0.032;
+                solid(
+                    cam.face(br_rect, z),
+                    3.0,
+                    Color32::from_rgb(24 + j * 4, 26 + j * 4, 30 + j * 4),
+                    Stroke::NONE,
+                );
+            }
+            // Lower folded shadow side of the strap loop
+            let strap_bot = [
+                cam.project([bx - 0.14, strap_y0 + 0.08, -0.11]),
+                cam.project([bx - 0.88, strap_y0 + 0.14, -0.17]),
+                cam.project([bx - 0.88, strap_y1 - 0.14, -0.17]),
+                cam.project([bx - 0.14, strap_y1 - 0.08, -0.11]),
+            ];
             solid(
-                cam.face(board, -0.022 * j as f32),
-                7.,
-                Color32::from_rgb(v, v + 2, v + 5),
+                strap_bot,
+                4.0,
+                Color32::from_rgb(108, 112, 120),
+                Stroke::NONE,
+            );
+            // Upper light-gray / off-white woven strap loop
+            let strap_top = [
+                cam.project([bx - 0.14, strap_y0 + 0.04, -0.02]),
+                cam.project([bx - 0.86, strap_y0 + 0.12, -0.09]),
+                cam.project([bx - 0.86, strap_y1 - 0.12, -0.09]),
+                cam.project([bx - 0.14, strap_y1 - 0.04, -0.02]),
+            ];
+            solid(
+                strap_top,
+                4.5,
+                Color32::from_rgb(188, 192, 198),
+                Stroke::new(0.8_f32, Color32::from_rgb(225, 228, 234)),
+            );
+            // Inner stitch/fold shadow line
+            p.line_segment(
+                [
+                    cam.project([bx - 0.22, strap_y0 + 0.10, -0.02]),
+                    cam.project([bx - 0.78, strap_y0 + 0.17, -0.08]),
+                ],
+                Stroke::new(0.8_f32, Color32::from_black_alpha(45)),
+            );
+            // Two metallic rivets/studs on the strap
+            for ry in [strap_y0 + 0.30, strap_y1 - 0.30] {
+                let c_pt = cam.project([bx - 0.50, ry, -0.04]);
+                p.circle_filled(c_pt + vec2(0., 1.), 3.4, Color32::from_black_alpha(110));
+                p.circle_filled(c_pt, 3.1, Color32::from_rgb(142, 147, 156));
+                p.circle_filled(c_pt - vec2(0.7, 0.7), 1.3, Color32::from_rgb(218, 222, 230));
+            }
+        }
+
+        // Stacked obsidian-black extruded aluminum/ABS case body with crisp chamfered walls
+        for j in (0..=14).rev() {
+            let v = if j == 13 {
+                44
+            } else if j == 0 {
+                34
+            } else {
+                14 + (14 - j) as u8
+            };
+            solid(
+                cam.face(board, -0.021 * j as f32),
+                6.5,
+                Color32::from_rgb(v, v + 1, v + 3),
                 Stroke::NONE,
             );
         }
+        // Top satin-obsidian case bezel with crisp subtle anodized specular edge
         solid(
             cam.face(board, 0.),
-            7.,
-            Color32::from_rgb(55, 58, 62),
-            Stroke::new(1.2_f32, Color32::from_gray(117)),
+            6.5,
+            Color32::from_rgb(26, 28, 33),
+            Stroke::new(1.1_f32, Color32::from_rgb(76, 82, 92)),
         );
+        // Inner frosted switch plate well with signature icy-cyan backlight bleed
+        let plate_rect = board.shrink(0.118);
         solid(
-            cam.face(board.shrink(0.109), 0.01),
-            5.,
-            Color32::from_rgb(10, 11, 13),
-            Stroke::new(1.0_f32, Color32::from_gray(26)),
+            cam.face(plate_rect, 0.01),
+            4.5,
+            Color32::from_rgb(12, 19, 24),
+            Stroke::new(1.4_f32, Color32::from_rgba_unmultiplied(92, 220, 255, 130)),
         );
         let time = ui.input(|i| i.time) as f32;
         let rgb = self.active_tab == ActiveTab::Lighting
             || self.kb_view_mode == KeyboardViewMode::RgbPreview;
         let heat = !rgb && self.kb_view_mode == KeyboardViewMode::Heatmap;
+        // Subtle front-lip cyan underglow reflection along the inside bezel (as in real photo!)
+        if !heat {
+            let plate_q = cam.face(plate_rect.shrink(0.015), 0.018);
+            let lip_glow = if rgb {
+                self.compute_key_glow(0, 0.5, 1.0, time, true, false, false)
+            } else {
+                Color32::from_rgba_unmultiplied(110, 228, 255, 145)
+            };
+            p.line_segment([plate_q[3], plate_q[2]], Stroke::new(2.2_f32, lip_glow));
+            p.line_segment(
+                [plate_q[3], plate_q[2]],
+                Stroke::new(
+                    5.5_f32,
+                    Color32::from_rgba_unmultiplied(lip_glow.r(), lip_glow.g(), lip_glow.b(), 38),
+                ),
+            );
+        }
         if rgb && self.general.light_mode() != 18 && ui.is_rect_visible(area) {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(33));
         }
-        for (i, (key, &(r, q, face, depth))) in VIRGOPRO_KEYS.iter().zip(&key_faces).enumerate() {
+        for (i, (key, &(r, _q, face, depth))) in VIRGOPRO_KEYS.iter().zip(&key_faces).enumerate() {
             let idx = key.index;
             let sel = self.selected_keys.contains(&idx);
             let hot = hover == Some(i) && !orbit;
@@ -336,16 +437,30 @@ impl VirgoProApp {
                 sel,
                 rt,
             );
-            let base = cam.face(r, 0.024);
-            if glow.a() > 0 {
-                solid(cam.face(r.expand(0.052), 0.06), 4., glow, Stroke::NONE);
+            let base = cam.face(r.expand(0.012), 0.020);
+            // Switch-plate ambient ice-cyan LED bleed around each black keycap skirt
+            let under_glow = if glow.a() > 0 {
+                glow
+            } else if !heat && !self.calibration_active {
+                Color32::from_rgba_unmultiplied(100, 226, 255, 76)
+            } else {
+                Color32::TRANSPARENT
+            };
+            if under_glow.a() > 0 {
+                solid(
+                    cam.face(r.expand(0.052), 0.036),
+                    3.5,
+                    under_glow,
+                    Stroke::NONE,
+                );
             }
+            // Deep obsidian/graphite black keycaps matching the real Virgo Pro photo
             let modifier =
                 key.width_u > 1. || key.is_modifier || matches!(idx, 0 | 14 | 29 | 44 | 59 | 70);
             let mut color = if modifier {
-                Color32::from_rgb(54, 57, 63)
+                Color32::from_rgb(29, 32, 37)
             } else {
-                Color32::from_rgb(85, 89, 96)
+                Color32::from_rgb(38, 41, 48)
             };
             if self.calibration_active {
                 if self.calibrated_keys.contains(&idx) {
@@ -361,8 +476,7 @@ impl VirgoProApp {
                     (50. + t * 95.) as u8,
                 );
             } else if rgb {
-                color = color.gamma_multiply(0.72).to_opaque();
-                color = color.lerp_to_gamma(glow.to_opaque(), if glow.a() > 0 { 0.42 } else { 0. });
+                color = color.lerp_to_gamma(glow.to_opaque(), if glow.a() > 0 { 0.34 } else { 0. });
             } else if sel {
                 color = ACCENT;
             }
@@ -371,6 +485,8 @@ impl VirgoProApp {
             }
             let ink = if sel && !rgb && !heat && !self.calibration_active {
                 BG_DEEP
+            } else if !sel && !heat && !self.calibration_active {
+                Color32::from_rgb(220, 238, 248)
             } else {
                 TEXT_PRIMARY
             };
@@ -381,21 +497,43 @@ impl VirgoProApp {
             } else if rt {
                 ACCENT_VIOLET
             } else {
-                color.lerp_to_gamma(Color32::WHITE, 0.15)
+                color.lerp_to_gamma(Color32::from_rgb(148, 170, 186), 0.24)
             };
             let dark = |v| color.lerp_to_gamma(Color32::BLACK, v);
-            solid(base, 3., dark(0.69), Stroke::NONE);
-            solid([q[0], q[1], base[2], base[3]], 3., dark(0.58), Stroke::NONE);
+            let top_cap = cam.face(
+                r.shrink(0.036),
+                0.245 - 0.136 * (depth / max_travel).clamp(0., 1.),
+            );
+            // True 3D sculpted keycap walls rendered via explicit triangle pairs (zero artifacts!)
+            solid(base, 2.5, dark(0.76), Stroke::NONE);
+            tri_quad([base[0], base[1], top_cap[1], top_cap[0]], dark(0.42));
+            tri_quad([base[0], base[3], top_cap[3], top_cap[0]], dark(0.36));
+            tri_quad([base[1], base[2], top_cap[2], top_cap[1]], dark(0.56));
+            tri_quad([top_cap[3], top_cap[2], base[2], base[3]], dark(0.62));
+            // Subtle cyan/RGB light catch along the very bottom front skirt of the keycap
+            if !sel && !heat && !self.calibration_active {
+                let rim_col = if rgb && glow.a() > 0 {
+                    Color32::from_rgba_unmultiplied(glow.r(), glow.g(), glow.b(), 130)
+                } else {
+                    Color32::from_rgba_unmultiplied(116, 232, 255, 108)
+                };
+                p.line_segment([base[3], base[2]], Stroke::new(1.0_f32, rim_col));
+            }
+            // Keycap crown & subtly recessed cylindrical top dish
             solid(
-                q,
-                3.5,
-                dark(0.33),
+                top_cap,
+                3.0,
+                dark(0.14),
                 Stroke::new(if sel { 1.5 } else { 0.65_f32 }, edge),
             );
-            solid(face, 2.6, color, Stroke::NONE);
+            solid(face, 2.4, color, Stroke::NONE);
+            // Crisp top specular ridge catching studio overhead light
             p.line_segment(
-                [face[0] + vec2(3., 0.), face[1] - vec2(3., 0.)],
-                Stroke::new(1.0_f32, Color32::from_white_alpha(53)),
+                [face[0] + vec2(2.5, 0.5), face[1] - vec2(2.5, -0.5)],
+                Stroke::new(
+                    0.95_f32,
+                    Color32::from_white_alpha(if sel { 95 } else { 58 }),
+                ),
             );
             if depth > 0.02 {
                 let f = (depth / max_travel).clamp(0., 1.);
