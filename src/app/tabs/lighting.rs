@@ -31,11 +31,11 @@ impl VirgoProApp {
         ui.columns(2, |cols| {
             // Left: Lighting modes grid
             card_frame().show(&mut cols[0], |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     section_header(
                         ui,
-                        "Efeitos de Iluminação",
-                        "O brilho RGB sob as teclas acima acompanha o efeito selecionado",
+                        "Efeito de luz",
+                        "Veja a prévia no teclado.",
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         pill_badge(ui, cur_mode.name, ACCENT_ROSE);
@@ -65,8 +65,8 @@ impl VirgoProApp {
             card_frame().show(&mut cols[1], |ui| {
                 section_header(
                     ui,
-                    "Ajustes & Pintura por Tecla",
-                    "Configure brilho, velocidade, cor fixa ou pinte teclas individuais",
+                    "Cor e intensidade",
+                    "Os ajustes variam conforme o efeito.",
                 );
 
                 let mut changed = false;
@@ -96,7 +96,7 @@ impl VirgoProApp {
 
                     if cur_mode.has_direction {
                         let mut dir = self.general.direction();
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(RichText::new("Direção:").color(TEXT_SECONDARY));
                             if ui.radio_value(&mut dir, 0, "← Normal").changed() {
                                 self.general.set_direction(dir);
@@ -120,7 +120,7 @@ impl VirgoProApp {
                         }
 
                         ui.add_enabled_ui(!rainbow, |ui| {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 ui.label("Cor fixa:");
                                 if ui.color_edit_button_srgb(&mut self.rgb_picker).changed() {
                                     self.general.set_rgb(self.rgb_picker);
@@ -145,17 +145,17 @@ impl VirgoProApp {
 
                     ui.separator();
                     ui.label(
-                        RichText::new("Pintura RGB por Tecla (Modo Custom #17)")
+                        RichText::new("Cor por tecla")
                             .strong()
                             .color(ACCENT),
                     );
                     ui.label(
-                        RichText::new("Selecione teclas no teclado (clique ou arraste) e aplique a cor escolhida.")
+                        RichText::new("Aplicar uma cor ativa o modo personalizado.")
                             .size(11.5)
                             .color(TEXT_MUTED),
                     );
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.color_edit_button_srgb(&mut self.per_key_picker);
                         for (rgb, tip) in QUICK_SWATCHES {
                             if color_swatch(ui, rgb, tip).clicked() {
@@ -168,7 +168,7 @@ impl VirgoProApp {
                         ui,
                         !self.selected_keys.is_empty(),
                         &format!(
-                            "Pintar {} Tecla(s) Selecionada(s)",
+                            "Aplicar à seleção ({})",
                             self.selected_keys.len()
                         ),
                     )

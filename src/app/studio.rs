@@ -4,6 +4,7 @@ use egui::{pos2, vec2, Color32, Painter, Pos2, Rect, Shape, Stroke, Vec2};
 
 #[derive(Default)]
 pub(super) struct Studio{
+    pub cache:Option<super::models::Rendered>,
     pub top:bool,
     pub orbit:bool,
     pub keyboard:Vec2,

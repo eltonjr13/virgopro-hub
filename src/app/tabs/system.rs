@@ -14,15 +14,15 @@ impl VirgoProApp {
             card_frame().show(&mut cols[0], |ui| {
                 section_header(
                     ui,
-                    "Configurações do Teclado & App",
-                    "Preferências de comportamento do firmware e da bandeja do Windows",
+                    "Preferências",
+                    "Teclado e bandeja do Windows",
                 );
 
                 let mut kb_changed = false;
                 ui.add_enabled_ui(self.connected, |ui| {
                     let mut win_lock = self.general.win_lock();
                     if ui
-                        .checkbox(&mut win_lock, "Bloquear tecla Windows (Win Lock)")
+                        .checkbox(&mut win_lock, "Bloquear a tecla Windows")
                         .changed()
                     {
                         self.general.set_win_lock(win_lock);
@@ -33,7 +33,7 @@ impl VirgoProApp {
                     if ui
                         .checkbox(
                             &mut nkro,
-                            "N-Key Rollover completo (Anti-Ghosting global)",
+                            "Reconhecer teclas simultâneas (NKRO)",
                         )
                         .changed()
                     {
@@ -42,11 +42,12 @@ impl VirgoProApp {
                     }
 
                     ui.add_space(6.0);
+                    ui.label("Apagar luzes após inatividade (0 mantém acesas)");
                     let mut mins = self.general.wired_backlight_timeout_min();
                     if ui
                         .add(
                             egui::Slider::new(&mut mins, 0..=120)
-                                .text("Desligar LEDs por inatividade (min, 0=nunca)"),
+                                .suffix(" min"),
                         )
                         .changed()
                     {
@@ -65,7 +66,7 @@ impl VirgoProApp {
                 if ui
                     .checkbox(
                         &mut min_tray,
-                        "Ao fechar a janela, minimizar para a bandeja (mantém Auto-Switch ativo)",
+                        "Manter o app na bandeja ao fechar",
                     )
                     .changed()
                 {
@@ -78,8 +79,8 @@ impl VirgoProApp {
                 ui.horizontal(|ui| {
                     section_header(
                         ui,
-                        "Diagnóstico do Hardware",
-                        "Telemetria lida diretamente da interface HID do Pichau Virgo Pro",
+                        "Diagnóstico",
+                        "Dados dos dispositivos",
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         if self.connected {
@@ -90,9 +91,11 @@ impl VirgoProApp {
 
                 let d = &self.device_info;
                 egui::Grid::new("diag_grid")
+                    .max_col_width((ui.available_width()-125.).max(100.))
                     .striped(true)
                     .spacing([12.0, 6.0])
                     .show(ui, |ui| {
+                        if self.connected {
                         ui.label(RichText::new("Modelo").color(TEXT_MUTED));
                         ui.label(
                             RichText::new("Pichau Virgo Pro Magnetic (0x28E9 / 0x31CB)")
@@ -135,6 +138,7 @@ impl VirgoProApp {
                         );
                         ui.end_row();
 
+                        } else {ui.label("Teclado");ui.label(&self.connection_status);ui.end_row();}
                         ui.label(RichText::new("Mouse HID").color(TEXT_MUTED));
                         ui.label(
                             RichText::new(if self.mouse_connected {

@@ -1,3 +1,4 @@
+mod models;
 mod shell;
 mod studio;
 mod keyboard;

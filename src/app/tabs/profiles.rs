@@ -14,11 +14,11 @@ impl VirgoProApp {
         ui.columns(2, |cols| {
             // Left: Unlimited local profiles
             card_frame().show(&mut cols[0], |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     section_header(
                         ui,
-                        "Perfis Locais",
-                        "Armazene configurações ilimitadas em JSON e aplique em 1 clique",
+                        "Perfis salvos",
+                        "Salve os ajustes atuais dos dispositivos.",
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         pill_badge(
@@ -29,13 +29,13 @@ impl VirgoProApp {
                     });
                 });
 
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.new_profile_name)
-                            .hint_text("Nome do perfil (ex: CS2, Valorant, Trabalho)")
-                            .desired_width(240.0),
+                            .hint_text("Nome do perfil")
+                            .desired_width(200.0),
                     );
-                    if primary_button(ui, true, "Salvar Estado Atual").clicked() {
+                    if primary_button(ui, true, "Salvar perfil").clicked() {
                         let name = std::mem::take(&mut self.new_profile_name);
                         self.capture_current_as_profile(name);
                     }
@@ -58,7 +58,7 @@ impl VirgoProApp {
                                 self.config.default_profile_id.as_deref() == Some(&prof.id);
 
                             sub_card_frame(is_active).show(ui, |ui| {
-                                ui.horizontal(|ui| {
+                                ui.horizontal_wrapped(|ui| {
                                     ui.label(
                                         RichText::new(&prof.name)
                                             .strong()
@@ -87,6 +87,8 @@ impl VirgoProApp {
                                         }
                                     }
 
+                                });
+                                ui.horizontal_wrapped(|ui| {
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
@@ -189,14 +191,14 @@ impl VirgoProApp {
                 }
 
                 ui.separator();
-                ui.label(RichText::new("Importar / Exportar JSON").strong().size(12.5));
-                ui.horizontal(|ui| {
+                ui.label(RichText::new("Arquivo JSON").strong().size(12.5));
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.import_export_path)
                             .hint_text(r"C:\caminho\perfil.json")
-                            .desired_width(210.0),
+                            .desired_width(169.0),
                     );
-                    if ui.small_button("Exportar Ativo").clicked() {
+                    if ui.small_button("Exportar ativo").clicked() {
                         let path = PathBuf::from(self.import_export_path.trim());
                         if let Some(prof) = self
                             .config
@@ -227,11 +229,11 @@ impl VirgoProApp {
 
             // Right: Auto-Switch Rules by Game / Active Window
             card_frame().show(&mut cols[1], |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     section_header(
                         ui,
-                        "Auto-Switch por Jogo / App",
-                        "Troca automática em segundo plano mesmo minimizado na bandeja",
+                        "Troca por aplicativo",
+                        "Ative um perfil quando o app estiver em foco.",
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         let mut en = self.config.auto_switch_enabled;
@@ -243,7 +245,7 @@ impl VirgoProApp {
                 });
 
                 if let Some(ref fg) = self.current_foreground_app {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new("Em foco:").size(12.0).color(TEXT_MUTED));
                         pill_badge(ui, &fg.exe_name, ACCENT);
                     });
@@ -262,14 +264,15 @@ impl VirgoProApp {
                 }
 
                 ui.add_space(8.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.new_rule_exe)
-                            .hint_text("Executável (ex: cs2.exe)")
-                            .desired_width(155.0),
+                            .hint_text("Aplicativo.exe")
+                            .desired_width(125.0),
                     );
 
-                    if self.new_rule_profile_id.is_empty() {
+                    if self.config.find_profile(&self.new_rule_profile_id).is_none() {
+                        self.new_rule_profile_id.clear();
                         if let Some(first) = self.config.profiles.first() {
                             self.new_rule_profile_id = first.id.clone();
                         }
@@ -280,7 +283,7 @@ impl VirgoProApp {
                         .map(|p| p.name.clone())
                         .unwrap_or_else(|| "Perfil".to_string());
                     egui::ComboBox::from_id_salt("new_rule_prof_combo")
-                        .selected_text(sel_name)
+                        .selected_text(sel_name).truncate()
                         .width(120.0)
                         .show_ui(ui, |ui| {
                             for p in &self.config.profiles {
@@ -294,7 +297,7 @@ impl VirgoProApp {
 
                     let can_add = !self.new_rule_exe.trim().is_empty()
                         && !self.new_rule_profile_id.is_empty();
-                    if primary_button(ui, can_add, "Regra").clicked() {
+                    if primary_button(ui, can_add, "Vincular").clicked() {
                         let exe = normalize_exe_name(&self.new_rule_exe);
                         self.config
                             .rules
@@ -322,7 +325,7 @@ impl VirgoProApp {
                         if self.config.rules.is_empty() {
                             sub_card_frame(false).show(ui, |ui| {
                                 ui.label(
-                                    RichText::new("Nenhuma regra configurada. Clique em um app detectado acima ou digite o .exe de um jogo (ex: cs2.exe, valorant-win64-shipping.exe) e vincule a um perfil.")
+                                    RichText::new("Selecione um aplicativo detectado ou digite o nome do executável, como cs2.exe.")
                                         .color(TEXT_MUTED),
                                 );
                             });
@@ -330,7 +333,7 @@ impl VirgoProApp {
                         let profiles_snapshot = self.config.profiles.clone();
                         for rule in &mut self.config.rules {
                             sub_card_frame(false).show(ui, |ui| {
-                                ui.horizontal(|ui| {
+                                ui.horizontal_wrapped(|ui| {
                                     if ui.checkbox(&mut rule.enabled, "").changed() {
                                         rules_changed = true;
                                     }

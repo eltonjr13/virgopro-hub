@@ -2,7 +2,7 @@ use eframe::egui::{self, RichText};
 
 use crate::app::switch_viz::{render_magnetic_switch_visualizer, SwitchVizParams};
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, ACCENT_AMBER, ACCENT,
+    card_frame, primary_button, section_header, ACCENT, ACCENT_AMBER,
     ACCENT_EMERALD, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -27,74 +27,27 @@ impl VirgoProApp {
         ui.columns(2, |cols| {
             // Left card: Actuation & Rapid Trigger Controls
             card_frame().show(&mut cols[0], |ui| {
-                ui.horizontal(|ui| {
-                    section_header(
-                        ui,
-                        "Atuação & Rapid Trigger",
-                        "Ajuste fino individual ou em lote para as teclas selecionadas",
-                    );
-                });
-
                 let disabled = !self.connected || self.selected_keys.is_empty();
-                ui.add_enabled_ui(!disabled, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Ponto de Atuação (Press)").color(TEXT_SECONDARY));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            pill_badge(
-                                ui,
-                                &format!("{:.2} mm", self.edit_actuation_mm),
-                                ACCENT,
-                            );
+                let hint=if !self.connected{"Conecte o teclado para alterar os ajustes."}else if self.selected_keys.is_empty(){"Selecione uma tecla no modelo acima."}else{""};
+                section_header(ui,"Curso das teclas",hint);
+                ui.add_enabled_ui(!disabled,|ui|{
+                    for (name,value,range) in [
+                        ("Atuação",&mut self.edit_actuation_mm,pr_min..=pr_max),
+                        ("Liberação",&mut self.edit_release_mm,pr_min..=pr_max),
+                        ("Zona morta",&mut self.edit_deadzone_mm,0.0..=dz_max)
+                    ]{
+                        ui.horizontal(|ui|{
+                            ui.add_sized([85.,26.],egui::Label::new(RichText::new(name).color(TEXT_SECONDARY)));
+                            ui.spacing_mut().slider_width=(ui.available_width()-89.).max(96.);
+                            ui.visuals_mut().selection.bg_fill=ACCENT;
+                            ui.add(egui::Slider::new(value,range).step_by(step).fixed_decimals(dec).suffix(" mm"));
                         });
-                    });
-                    ui.add(
-                        egui::Slider::new(&mut self.edit_actuation_mm, pr_min..=pr_max)
-                            .step_by(step)
-                            .fixed_decimals(dec)
-                            .show_value(false),
-                    );
-
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Ponto de Liberação (Release)").color(TEXT_SECONDARY));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(format!("{:.2} mm", self.edit_release_mm))
-                                    .monospace()
-                                    .color(TEXT_SECONDARY),
-                            );
-                        });
-                    });
-                    ui.add(
-                        egui::Slider::new(&mut self.edit_release_mm, pr_min..=pr_max)
-                            .step_by(step)
-                            .fixed_decimals(dec)
-                            .show_value(false),
-                    );
-
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Deadzone Inferior (Fundo)").color(TEXT_SECONDARY));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(format!("{:.2} mm", self.edit_deadzone_mm))
-                                    .monospace()
-                                    .color(ACCENT_AMBER),
-                            );
-                        });
-                    });
-                    ui.add(
-                        egui::Slider::new(&mut self.edit_deadzone_mm, 0.0..=dz_max)
-                            .step_by(step)
-                            .fixed_decimals(dec)
-                            .show_value(false),
-                    );
-
+                    }
                     ui.separator();
 
                     ui.checkbox(
                         &mut self.edit_rt_enabled,
-                        RichText::new("Ativar Rapid Trigger Contínuo (RT)")
+                        RichText::new("Rapid Trigger contínuo")
                             .strong()
                             .color(ACCENT_VIOLET_SOFT),
                     );
@@ -106,14 +59,14 @@ impl VirgoProApp {
                                 .step_by(step)
                                 .fixed_decimals(dec)
                                 .suffix(" mm")
-                                .text("Sensibilidade Pressionar"),
+                                .text("Ao pressionar"),
                         );
                         ui.add(
                             egui::Slider::new(&mut self.edit_rt_release_mm, fast_min..=fast_max)
                                 .step_by(step)
                                 .fixed_decimals(dec)
                                 .suffix(" mm")
-                                .text("Sensibilidade Soltar"),
+                                .text("Ao soltar"),
                         );
                     });
 
@@ -122,7 +75,7 @@ impl VirgoProApp {
                         ui,
                         !disabled,
                         &format!(
-                            "Aplicar em {} Tecla(s) Selecionada(s)",
+                            "Aplicar à seleção ({})",
                             self.selected_keys.len()
                         ),
                     )
@@ -133,10 +86,11 @@ impl VirgoProApp {
                 });
 
                 ui.separator();
-                ui.label(RichText::new("Presets Rápidos").strong().size(12.5));
+                ui.label(RichText::new("Ajustes rápidos").strong().size(12.5));
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
                     ui.add_enabled_ui(self.connected, |ui| {
+                        ui.horizontal_wrapped(|ui| {
                         let fps_label = format!(
                             "FPS WASD ({:.2} mm + RT {:.2} mm)",
                             pr_min, fast_min
@@ -150,7 +104,7 @@ impl VirgoProApp {
                                 &[17, 31, 32, 33],
                             );
                         }
-                        if ui.button("Protection Mode (Esc/Tab/Win 3.0mm)").clicked() {
+                        if ui.button("Proteger Esc, Tab, Caps e Win").clicked() {
                             self.apply_travel_preset(
                                 pr_max.min(3.0),
                                 false,
@@ -182,6 +136,7 @@ impl VirgoProApp {
                             );
                         }
                     });
+                });
                 });
             });
 
@@ -226,9 +181,9 @@ impl VirgoProApp {
                 // Live Test & Visual Calibration buttons
                 ui.horizontal_wrapped(|ui| {
                     let live_btn = if self.live_test_active {
-                        "Parar Monitor ao Vivo"
+                        "Encerrar teste"
                     } else {
-                        "Testar Curso Real (0x36)"
+                        "Testar curso ao vivo"
                     };
                     if ui
                         .add_enabled(
@@ -241,9 +196,9 @@ impl VirgoProApp {
                     }
 
                     let cal_btn = if self.calibration_active {
-                        "Finalizar Calibração"
+                        "Concluir calibração"
                     } else {
-                        "Calibração Guiada Hall"
+                        "Calibrar teclas"
                     };
                     if ui
                         .add_enabled(

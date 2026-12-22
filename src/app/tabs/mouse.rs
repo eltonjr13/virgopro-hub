@@ -1,9 +1,9 @@
-use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Vec2};
+use eframe::egui::{self, Color32, RichText};
 
 use crate::app::theme::{
-    card_frame, kpi_box, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
+    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
+    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, TEXT_MUTED,
+    TEXT_PRIMARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;
@@ -14,118 +14,67 @@ use crate::mouse_protocol::{
 
 impl VirgoProApp {
     pub(in crate::app) fn render_mouse_tab(&mut self, ui: &mut egui::Ui) {
-        // Top status & KPI card
-        card_frame().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(&self.mouse_info.product_string)
-                                .size(17.0)
-                                .strong()
-                                .color(TEXT_PRIMARY),
-                        );
-                        if self.mouse_connected {
-                            pill_badge(ui, &self.mouse_info.connection_mode, ACCENT_EMERALD);
-                            pill_badge(
-                                ui,
-                                &format!("FW v{}", self.mouse_info.firmware_version),
-                                ACCENT,
-                            );
-                            if !self.mouse_info.online {
-                                pill_badge(ui, "STANDBY", ACCENT_AMBER);
-                            }
-                        } else {
-                            pill_badge(ui, "OFFLINE", ACCENT_AMBER);
+        ui.columns(2,|cols|{
+            if let Some(button)=crate::app::models::device_view(&mut cols[0],&mut self.studio.mouse,&mut self.studio.cache,Some(self.studio.button)){
+                self.studio.button=button;
+            }
+            card_frame().show(&mut cols[1],|ui|{
+                ui.set_min_height(237.);
+                ui.horizontal(|ui|{
+                    section_header(ui,"Botões","Escolha um botão no modelo ou na lista.");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                        if ui.button(if self.mouse_connected{"Sincronizar"}else{"Conectar"}).clicked(){
+                            let _=self.cmd_tx.send(if self.mouse_connected{WorkerCmd::MouseRefresh}else{WorkerCmd::MouseConnect});
                         }
                     });
-                    ui.label(
-                        RichText::new(if self.mouse_connected {
-                            "AJAZZ AJ139 V2 MC · Controle nativo via HID 0xFF01 (DPI, Sensor Pro, LOD, Debounce e Botões)"
-                        } else {
-                            &self.mouse_status
-                        })
-                        .size(11.5)
-                        .color(TEXT_MUTED),
-                    );
                 });
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("↻ Sincronizar").clicked() {
-                        let _ = self.cmd_tx.send(WorkerCmd::MouseRefresh);
+                let i=self.studio.button;
+                ui.horizontal_wrapped(|ui|{
+                    egui::ComboBox::from_id_salt("button").width(165.).selected_text(MOUSE_BUTTON_NAMES[i]).show_ui(ui,|ui|{
+                        for (id,name) in MOUSE_BUTTON_NAMES.iter().enumerate(){
+                            if ui.selectable_value(&mut self.studio.button,id,*name).clicked(){
+                                self.studio.mouse=egui::Vec2::ZERO;
+                            }
+                        }
+                    });
+                    ui.label("→");
+                    let i=self.studio.button;
+                    egui::ComboBox::from_id_salt("mapping").width(161.).truncate().selected_text(self.mouse_buttons[i].preset_label()).show_ui(ui,|ui|{
+                        for preset in MOUSE_BUTTON_PRESETS{
+                            if ui.selectable_value(&mut self.mouse_buttons[i],preset.binding,preset.label).changed() && self.mouse_connected{
+                                let _=self.cmd_tx.send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
+                            }
+                        }
+                    });
+                });
+                ui.horizontal_wrapped(|ui|{
+                    if primary_button(ui,self.mouse_connected,"Gravar botões").clicked(){
+                        let _=self.cmd_tx.send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
                     }
-                    if !self.mouse_connected && ui.button("🔌 Conectar Mouse").clicked() {
-                        let _ = self.cmd_tx.send(WorkerCmd::MouseConnect);
+                    if ui.add_enabled(self.mouse_connected,egui::Button::new("Restaurar botões")).clicked(){
+                        let _=self.cmd_tx.send(WorkerCmd::MouseResetButtons);
                     }
                 });
+                ui.separator();
+                let battery=match self.mouse_battery{
+                    Some(b) if b.charging=>format!("{}% · carregando",b.percent),
+                    Some(b)=>format!("{}%",b.percent),
+                    None=>"—".to_string(),
+                };
+                ui.horizontal_wrapped(|ui|{
+                    for (label,value) in [("Bateria",battery),("DPI",self.mouse_config.active_dpi().to_string()),("Frequência",format!("{} Hz",self.mouse_config.polling_rate().hz())),("LOD",format!("{} mm",self.mouse_config.lod_mm()))]{
+                        ui.vertical(|ui|{
+                            ui.spacing_mut().item_spacing.y=2.;
+                            ui.label(RichText::new(label).color(TEXT_MUTED));
+                            ui.label(RichText::new(if self.mouse_connected{value}else{"—".into()}).monospace().size(16.).color(TEXT_PRIMARY));
+                        });
+                        ui.add_space(12.);
+                    }
+                });
+                ui.label(RichText::new(if self.mouse_connected{"As alterações são enviadas ao mouse automaticamente."}else{"Conecte o mouse para enviar alterações."}).size(12.).color(TEXT_MUTED));
             });
-
-            ui.add_space(10.0);
-            ui.horizontal_wrapped(|ui| {
-                let bat_text = match self.mouse_battery {
-                    Some(b) if b.charging => format!("{}%", b.percent),
-                    Some(b) => format!("{}%", b.percent),
-                    None => "--".to_string(),
-                };
-                let bat_col = match self.mouse_battery {
-                    Some(b) if b.charging => ACCENT,
-                    Some(b) if b.percent <= 20 => ACCENT_ROSE,
-                    Some(b) if b.percent <= 45 => ACCENT_AMBER,
-                    Some(_) => ACCENT_EMERALD,
-                    None => TEXT_MUTED,
-                };
-                kpi_box(ui, "Bateria", &bat_text, bat_col);
-                kpi_box(
-                    ui,
-                    "DPI Ativo",
-                    &format!("{} DPI", self.mouse_config.active_dpi()),
-                    ACCENT,
-                );
-                kpi_box(
-                    ui,
-                    "Polling Rate",
-                    &format!("{} Hz", self.mouse_config.polling_rate().hz()),
-                    ACCENT_VIOLET,
-                );
-                kpi_box(
-                    ui,
-                    "LOD / Debounce",
-                    &format!(
-                        "{}.0mm · {}ms",
-                        self.mouse_config.lod_mm(),
-                        self.mouse_config.debounce_ms()
-                    ),
-                    ACCENT_EMERALD,
-                );
-            });
-
-            // Visual battery bar when connected
-            if let Some(bat) = self.mouse_battery {
-                ui.add_space(8.0);
-                let (rect, _) =
-                    ui.allocate_exact_size(Vec2::new(ui.available_width(), 8.0), Sense::hover());
-                let p = ui.painter_at(rect);
-                p.rect_filled(rect, CornerRadius::same(4), BG_SURFACE_ALT);
-                let frac = (bat.percent as f32 / 100.0).clamp(0.0, 1.0);
-                let fill_col = if bat.charging {
-                    ACCENT
-                } else if bat.percent <= 20 {
-                    ACCENT_ROSE
-                } else if bat.percent <= 45 {
-                    ACCENT_AMBER
-                } else {
-                    ACCENT_EMERALD
-                };
-                let fill_rect = Rect::from_min_max(
-                    rect.min,
-                    egui::pos2(rect.min.x + rect.width() * frac, rect.max.y),
-                );
-                p.rect_filled(fill_rect, CornerRadius::same(4), fill_col);
-            }
         });
-
-        ui.add_space(12.0);
-
+        ui.add_space(8.);
         let mut config_dirty = false;
 
         ui.columns(2, |cols| {
@@ -133,12 +82,12 @@ impl VirgoProApp {
             card_frame().show(&mut cols[0], |ui| {
                 section_header(
                     ui,
-                    "DPI & Taxa de Sondagem (Polling)",
-                    "Até 6 estágios independentes de 50 a 26.000 DPI com troca instantânea no hardware",
+                    "Sensibilidade",
+                    "Selecione um estágio para ativá-lo e ajustar o DPI.",
                 );
 
                 // Polling rate selector
-                ui.label(RichText::new("Polling Rate USB / 2.4 GHz").strong().size(12.5));
+                ui.label(RichText::new("Frequência de atualização").strong().size(12.5));
                 ui.horizontal_wrapped(|ui| {
                     let cur_rate = self.mouse_config.polling_rate();
                     for rate in MousePollingRate::ALL {
@@ -244,7 +193,7 @@ impl VirgoProApp {
 
                 ui.add_space(10.0);
                 ui.separator();
-                ui.label(RichText::new("Presets Rápidos Pro").strong().size(12.5));
+                ui.label(RichText::new("Ajustes rápidos").strong().size(12.5));
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .button("FPS Pro (800 DPI · 1kHz · LOD 1mm · MS ON)")
@@ -282,23 +231,23 @@ impl VirgoProApp {
             card_frame().show(&mut cols[1], |ui| {
                 section_header(
                     ui,
-                    "Sensor Avançado & Energia",
-                    "Flags ocultas do sensor óptico, distância de lift-off, filtro debounce e hibernação",
+                    "Sensor e energia",
+                    "Ajuste o rastreamento, a resposta do clique e a hibernação.",
                 );
 
                 // LOD selector
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Lift-Off Distance (LOD):").strong());
+                    ui.label(RichText::new("Distância (LOD)").strong());
                     let lod = self.mouse_config.lod_mm();
                     if ui
-                        .add(egui::Button::new("1.0 mm (Baixo / FPS)").selected(lod == 1))
+                        .add(egui::Button::new("1 mm").selected(lod == 1))
                         .clicked()
                     {
                         self.mouse_config.set_lod_mm(1);
                         config_dirty = true;
                     }
                     if ui
-                        .add(egui::Button::new("2.0 mm (Alto)").selected(lod == 2))
+                        .add(egui::Button::new("2 mm").selected(lod == 2))
                         .clicked()
                     {
                         self.mouse_config.set_lod_mm(2);
@@ -415,67 +364,6 @@ impl VirgoProApp {
                     }
                 });
 
-                ui.add_space(10.0);
-                ui.separator();
-
-                // 8-Button Remapper
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("Remapeamento dos 8 Botões")
-                            .size(14.5)
-                            .strong()
-                            .color(TEXT_PRIMARY),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add_enabled(
-                                self.mouse_connected,
-                                egui::Button::new("Padrão de Fábrica").small(),
-                            )
-                            .clicked()
-                        {
-                            let _ = self.cmd_tx.send(WorkerCmd::MouseResetButtons);
-                        }
-                    });
-                });
-                ui.add_space(4.0);
-
-                let mut buttons_dirty = false;
-                egui::Grid::new("mouse_btn_grid")
-                    .num_columns(2)
-                    .spacing([12.0, 6.0])
-                    .show(ui, |ui| {
-                        for i in 0..8 {
-                            ui.label(
-                                RichText::new(MOUSE_BUTTON_NAMES[i])
-                                    .size(12.0)
-                                    .color(TEXT_SECONDARY),
-                            );
-                            let cur_label = self.mouse_buttons[i].preset_label();
-                            egui::ComboBox::from_id_salt(format!("mouse_btn_combo_{}", i))
-                                .selected_text(cur_label)
-                                .width(205.0)
-                                .show_ui(ui, |ui| {
-                                    for preset in MOUSE_BUTTON_PRESETS {
-                                        let sel = self.mouse_buttons[i] == preset.binding;
-                                        if ui.selectable_label(sel, preset.label).clicked() {
-                                            self.mouse_buttons[i] = preset.binding;
-                                            buttons_dirty = true;
-                                        }
-                                    }
-                                });
-                            ui.end_row();
-                        }
-                    });
-
-                ui.add_space(8.0);
-                if primary_button(ui, self.mouse_connected, "Gravar Botões no Mouse").clicked()
-                    || (buttons_dirty && self.mouse_connected)
-                {
-                    let _ = self
-                        .cmd_tx
-                        .send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
-                }
             });
         });
 

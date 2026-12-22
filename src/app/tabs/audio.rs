@@ -11,45 +11,27 @@ use crate::audio_engine::AudioEndpointSnapshot;
 
 impl VirgoProApp {
     pub(in crate::app) fn render_audio_tab(&mut self, ui: &mut egui::Ui) {
-        // Header strip with Refresh + L80 hardware capability note
-        card_frame().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new("Central de Áudio — Fone L80 & Microfones")
-                                .size(17.0)
-                                .strong()
-                                .color(TEXT_PRIMARY),
-                        );
-                        let has_l80 = self
-                            .audio_snapshot
-                            .render_endpoints
-                            .iter()
-                            .any(|e| e.is_l80);
-                        if has_l80 {
-                            pill_badge(ui, "L80 2.4 GHz DETECTADO", ACCENT_EMERALD);
-                        } else {
-                            pill_badge(ui, "L80 OFFLINE", ACCENT_AMBER);
-                        }
-                        pill_badge(ui, "WASAPI CORE AUDIO", ACCENT);
+        ui.columns(2,|cols|{
+            crate::app::models::device_view(&mut cols[0],&mut self.studio.headset,&mut self.studio.cache,None);
+            card_frame().show(&mut cols[1],|ui|{
+                ui.set_min_height(237.);
+                let outputs=&self.audio_snapshot.render_endpoints;
+                let target=outputs.iter().find(|e|e.is_l80).or_else(||outputs.iter().find(|e|e.is_default)).or_else(||outputs.first());
+                ui.horizontal(|ui|{
+                    section_header(ui,if target.is_some_and(|ep|ep.is_l80){"Headset L80"}else{"Saída de áudio"},"");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                        if ui.button("Atualizar").clicked(){let _=self.cmd_tx.send(WorkerCmd::AudioRefresh);}
                     });
-                    ui.label(
-                        RichText::new("Controle nativo de volume, balanço estéreo L/R, Hardware AGC (L80), VU meters ao vivo e mixer por aplicativo.")
-                            .size(11.5)
-                            .color(TEXT_MUTED),
-                    );
                 });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("↻ Atualizar Áudio").clicked() {
-                        let _ = self.cmd_tx.send(WorkerCmd::AudioRefresh);
-                    }
-                });
+                if let Some(ep)=target{
+                    self.render_endpoint_card(ui,ep);
+                    if ep.is_l80{ui.label(RichText::new("O receptor do L80 não informa a carga da bateria.").size(12.).color(TEXT_MUTED));}
+                }else{
+                    ui.label("Nenhuma saída disponível. Conecte o receptor ou selecione uma saída no Windows.");
+                }
             });
         });
-
-        ui.add_space(12.0);
-
+        ui.add_space(8.);
         // Render & Capture columns
         let renders = self.audio_snapshot.render_endpoints.clone();
         let captures = self.audio_snapshot.capture_endpoints.clone();
@@ -59,8 +41,8 @@ impl VirgoProApp {
             card_frame().show(&mut cols[0], |ui| {
                 section_header(
                     ui,
-                    "Saídas de Áudio (Fone L80 & Sistema)",
-                    "Volume mestre, mudo instantâneo, balanço L/R estéreo e controle de Hardware AGC",
+                    "Todas as saídas",
+                    "Volume e balanço por dispositivo.",
                 );
 
                 if renders.is_empty() {
@@ -72,12 +54,6 @@ impl VirgoProApp {
                     ui.add_space(6.0);
                 }
 
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new("ℹ Nota técnica L80 2.4 GHz: o dongle Jieli (VID 0x4C4A) expõe UAC 1.0 + Hardware AGC, sem canal HID de porcentagem de bateria no modo 2.4 GHz.")
-                        .size(10.5)
-                        .color(TEXT_MUTED),
-                );
             });
 
             // === RIGHT: MICROPHONES + PER-PROFILE AUDIO AUTOMATION ===
@@ -85,8 +61,8 @@ impl VirgoProApp {
                 card_frame().show(ui, |ui| {
                     section_header(
                         ui,
-                        "Microfones (L80 & Noisy Cube 01)",
-                        "Ganho de entrada, mute rápido, medidor de voz ao vivo e Hardware AGC",
+                        "Microfones",
+                        "Ajuste o nível de entrada e acompanhe o sinal.",
                     );
                     if captures.is_empty() {
                         ui.label(
@@ -105,11 +81,11 @@ impl VirgoProApp {
                 card_frame().show(ui, |ui| {
                     section_header(
                         ui,
-                        "Automação de Áudio nos Perfis",
-                        "Salve volumes/balanço/mute desejados junto com o perfil (aplicados no Auto-Switch!)",
+                        "Áudio por perfil",
+                        "Defina os níveis usados ao trocar de perfil.",
                     );
 
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.checkbox(
                             &mut self.audio_profile_edit.apply_on_switch,
                             "Aplicar áudio automaticamente ao trocar de perfil",
@@ -117,7 +93,7 @@ impl VirgoProApp {
                     });
 
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Saída alvo:");
                         ui.add(
                             egui::TextEdit::singleline(
@@ -137,7 +113,7 @@ impl VirgoProApp {
                     });
 
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Volume Saída:");
                         ui.add(
                             egui::Slider::new(
@@ -150,7 +126,7 @@ impl VirgoProApp {
                         ui.checkbox(&mut self.audio_profile_edit.output_muted, "Mudo");
                     });
 
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Balanço L/R:");
                         ui.add(
                             egui::Slider::new(&mut self.audio_profile_edit.balance, -1.0..=1.0)
@@ -161,7 +137,7 @@ impl VirgoProApp {
                         }
                     });
 
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label("Volume Mic:");
                         ui.add(
                             egui::Slider::new(
@@ -175,7 +151,7 @@ impl VirgoProApp {
                     });
 
                     ui.add_space(6.0);
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Capturar Níveis Atuais do Windows").clicked() {
                             if let Some(ep) = renders
                                 .iter()
@@ -254,11 +230,11 @@ impl VirgoProApp {
         // === BOTTOM FULL-WIDTH CARD: PER-APP WASAPI MIXER ===
         let sessions = self.audio_snapshot.active_sessions.clone();
         card_frame().show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 section_header(
                     ui,
-                    "Mixer por Aplicativo (Jogos, Discord, Navegador, Música)",
-                    "Controle individual de volume e mute em tempo real de cada programa com áudio ativo no Windows",
+                    "Mixer de aplicativos",
+                    "Ajuste o volume de cada aplicativo aberto.",
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                     pill_badge(
@@ -279,7 +255,7 @@ impl VirgoProApp {
             } else {
                 for s in &sessions {
                     sub_card_frame(s.peak_level > 0.02).show(ui, |ui| {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label(
                                 RichText::new(&s.name)
                                     .strong()
@@ -357,14 +333,8 @@ impl VirgoProApp {
             draw_vu_meter(ui, ep.peak_level, 7.0);
             ui.add_space(6.0);
 
-            ui.horizontal(|ui| {
-                let mute_label = if ep.muted {
-                    if ep.is_capture { "Mudo" } else { "Mudo" }
-                } else if ep.is_capture {
-                    "Ativo"
-                } else {
-                    "Ativo"
-                };
+            ui.horizontal_wrapped(|ui| {
+                let mute_label=if ep.muted{"Mudo"}else{"Ativo"};
                 if ui
                     .add(egui::Button::new(mute_label).selected(ep.muted).small())
                     .clicked()
@@ -406,7 +376,7 @@ impl VirgoProApp {
             // Stereo L/R balance control for render endpoints with >= 2 channels
             if !ep.is_capture && ep.channel_count >= 2 && (ep.is_l80 || ep.is_default) {
                 ui.add_space(4.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(
                         RichText::new(format!(
                             "Balanço L/R ({:.0}% / {:.0}%):",
@@ -455,8 +425,8 @@ fn short_endpoint_label(name: &str) -> String {
         "L80".to_string()
     } else if name.to_ascii_lowercase().contains("fxsound") {
         "FxSound".to_string()
-    } else if name.len() > 18 {
-        format!("{}…", &name[..17])
+    } else if name.chars().count() > 18 {
+        format!("{}…", name.chars().take(17).collect::<String>())
     } else {
         name.to_string()
     }

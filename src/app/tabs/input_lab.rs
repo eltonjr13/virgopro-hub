@@ -18,17 +18,17 @@ impl VirgoProApp {
                     if ui
                         .add_enabled(
                             self.connected,
-                            egui::Button::new(RichText::new("Parar Captura Hall ao Vivo").strong()),
+                            egui::Button::new(RichText::new("Encerrar captura").strong()),
                         )
                         .clicked()
                     {
                         self.toggle_live_test(false);
                     }
-                    pill_badge(ui, "● TRANSMITINDO 0x07", ACCENT_EMERALD);
+                    pill_badge(ui, "Ao vivo", ACCENT_EMERALD);
                 } else if primary_button(
                     ui,
                     self.connected,
-                    "Iniciar Captura Hall ao Vivo (Input Lab)",
+                    "Iniciar captura",
                 )
                 .clicked()
                 {
@@ -41,7 +41,7 @@ impl VirgoProApp {
                     "Seguir última tecla pressionada",
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("Zerar Estatísticas").clicked() {
+                    if ui.small_button("Zerar estatísticas").clicked() {
                         self.input_lab.clear_stats();
                     }
                 });
@@ -64,11 +64,11 @@ impl VirgoProApp {
                 let step = self.device_info.key_step_mm;
                 let max_mm = self.device_info.max_travel_mm().max(3.5);
 
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     section_header(
                         ui,
                         &format!("Osciloscópio Hall — {}", key_label(watched)),
-                        "Profundidade em milímetros nos últimos 4 segundos",
+                        "Últimos 4 segundos",
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         pill_badge(
@@ -204,7 +204,7 @@ impl VirgoProApp {
                     "Meça overlap e gap em milissegundos para calibrar Rapid Trigger e SOCD",
                 );
 
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label("Par:");
                     egui::ComboBox::from_id_salt("lab_strafe_a")
                         .selected_text(key_label(self.input_lab.strafe_key_a))
@@ -242,7 +242,7 @@ impl VirgoProApp {
 
                 ui.add_space(8.0);
                 // KPI summary strip
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     kpi_box(
                         ui,
                         "Perfeitos",
@@ -265,7 +265,7 @@ impl VirgoProApp {
 
                 ui.add_space(8.0);
                 // Live opposing key state strip
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     pill_badge(
                         ui,
                         &format!(
@@ -311,7 +311,7 @@ impl VirgoProApp {
                             );
                         }
                         for s in &self.input_lab.history {
-                            ui.horizontal(|ui| {
+                            ui.horizontal_wrapped(|ui| {
                                 let (badge, col) = match s.rating {
                                     StrafeRating::Perfect => ("PERFEITO", ACCENT_EMERALD),
                                     StrafeRating::Good => ("BOM", ACCENT_AMBER),

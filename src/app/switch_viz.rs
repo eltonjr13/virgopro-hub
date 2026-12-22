@@ -31,9 +31,9 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
 
     ui.horizontal(|ui| {
         ui.label(
-            RichText::new(format!("Corte do Switch — {}", p.key_label))
+            RichText::new(format!("Switch  /  {}", p.key_label))
                 .strong()
-                .size(14.0)
+                .font(super::theme::display(16.0))
                 .color(TEXT_PRIMARY),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -103,7 +103,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     let hall_glow = if actuated {
         Color32::from_rgba_unmultiplied(16, 185, 129, 95)
     } else {
-        Color32::from_rgba_unmultiplied(34, 211, 238, 45)
+        Color32::from_rgba_unmultiplied(191, 246, 83, 45)
     };
     painter.circle_filled(hall_rect.center(), 18.0 + frac * 8.0, hall_glow);
     painter.rect_filled(hall_rect, CornerRadius::same(2), Color32::from_rgb(28, 34, 48));
@@ -129,8 +129,8 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     painter.rect(
         housing_rect,
         CornerRadius::same(7),
-        Color32::from_rgba_unmultiplied(30, 38, 56, 150),
-        Stroke::new(1.2_f32, Color32::from_rgb(64, 78, 110)),
+        Color32::from_rgba_unmultiplied(52, 55, 58, 150),
+        Stroke::new(1.2_f32, Color32::from_rgb(82, 88, 96)),
         egui::StrokeKind::Inside,
     );
     // Inner cavity
@@ -138,7 +138,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
         Pos2::new(switch_cx - 34.0, travel_top + 14.0),
         Pos2::new(switch_cx + 34.0, travel_bot + 10.0),
     );
-    painter.rect_filled(cavity_rect, CornerRadius::same(4), Color32::from_rgb(13, 17, 27));
+    painter.rect_filled(cavity_rect, CornerRadius::same(4), Color32::from_rgb(16, 17, 19));
 
     // 3. Animated stem + keycap + compressing spring + magnet
     let stem_offset = frac * (travel_span * 0.62);
@@ -152,7 +152,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     painter.rect(
         cap_rect,
         CornerRadius::same(6),
-        Color32::from_rgb(35, 44, 66),
+        Color32::from_rgb(49, 52, 58),
         Stroke::new(
             1.4_f32,
             if actuated {
@@ -187,7 +187,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     painter.rect(
         slider_rect,
         CornerRadius::same(4),
-        Color32::from_rgb(124, 58, 237),
+        Color32::from_rgb(96, 102, 112),
         Stroke::new(1.0_f32, ACCENT_VIOLET_SOFT),
         egui::StrokeKind::Inside,
     );
@@ -241,7 +241,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     painter.rect(
         bar_rect,
         CornerRadius::same(6),
-        Color32::from_rgb(18, 23, 36),
+        Color32::from_rgb(34, 36, 39),
         Stroke::new(1.0_f32, BORDER_SUBTLE),
         egui::StrokeKind::Inside,
     );

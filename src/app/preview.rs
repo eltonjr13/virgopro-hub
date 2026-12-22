@@ -6,6 +6,7 @@ for tab in [ActiveTab::Magnetic,ActiveTab::Mouse,ActiveTab::Audio,ActiveTab::Lig
 let ctx=egui::Context::default(); apply_theme(&ctx);
 let mut app=VirgoProApp::with_state(Default::default(),None,mpsc::channel().0,mpsc::channel().1,HashSet::from([17]),String::new());
 app.active_tab=tab;
+app.audio_snapshot.render_endpoints.push(crate::audio_engine::AudioEndpointSnapshot{id:"l80".into(),name:"Alto-falantes (L80)".into(),is_capture:false,is_default:true,is_l80:true,volume_percent:68.,muted:false,channel_count:2,left_percent:68.,right_percent:68.,peak_level:0.56,sample_rate_hz:48000,bits_per_sample:16,hardware_controls:vec![],hardware_agc:Some(true)});
 app.connected=true;app.mouse_connected=true;
 app.mouse_status="USB".into();app.mouse_info.online=true;
 for i in app.key_travels.chunks_mut(10){i[0]=20;}
@@ -29,7 +30,7 @@ let v=b.pos-a.pos;let u=c.pos-a.pos;let det=v.x*u.y-u.x*v.y;if det.abs()<0.0001{
 for y in bb.min.y.max(0.) as usize..(bb.max.y.ceil() as usize).min(h){for x in bb.min.x.max(0.) as usize..(bb.max.x.ceil() as usize).min(w){
 let q=pos2(x as f32+0.5,y as f32+0.5)-a.pos;let i=(q.x*u.y-q.y*u.x)/det;let j=(q.y*v.x-q.x*v.y)/det;let k=1.-i-j;if i<0.||j<0.||k<0.{continue}
 let uv=a.uv+(b.uv-a.uv)*i+(c.uv-a.uv)*j;
-let tx=img[(uv.x*size[0] as f32) as usize+(uv.y*size[1] as f32) as usize*size[0]];
+let tx=img[((uv.x*size[0] as f32) as usize).min(size[0]-1)+((uv.y*size[1] as f32) as usize).min(size[1]-1)*size[0]];
 let ch=|n:usize|(a.color[n] as f32*k+b.color[n] as f32*i+c.color[n] as f32*j)*tx[n] as f32/255.;
 let alpha=1.-ch(3)/255.;for n in 0..3{let dst=&mut rgb[(y*w+x)*3+n];*dst=(*dst as f32*alpha+ch(n)) as u8;}
 }}

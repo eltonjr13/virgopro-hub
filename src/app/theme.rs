@@ -54,7 +54,7 @@ pub fn apply_theme(ctx:&egui::Context){
     visuals.extreme_bg_color = Color32::from_rgb(15, 16, 17);
     visuals.faint_bg_color = BG_SURFACE_ALT;
 
-    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(191, 246, 83, 42);
+
     visuals.selection.stroke = Stroke::new(1.2_f32, ACCENT);
 
     visuals.widgets.noninteractive.bg_fill = BG_SURFACE;
@@ -127,22 +127,7 @@ pub fn section_header(ui: &mut egui::Ui, title: &str, subtitle: &str) {
 }
 
 pub fn pill_badge(ui: &mut egui::Ui, text: &str, accent: Color32) {
-    egui::Frame::new()
-        .fill(Color32::from_rgba_unmultiplied(
-            accent.r(),
-            accent.g(),
-            accent.b(),
-            28,
-        ))
-        .stroke(Stroke::new(
-            1.0_f32,
-            Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 110),
-        ))
-        .corner_radius(CornerRadius::same(4))
-        .inner_margin(Margin::symmetric(9, 3))
-        .show(ui, |ui| {
-            ui.label(RichText::new(text).size(11.0).strong().color(accent));
-        });
+    ui.label(RichText::new(text).size(12.0).monospace().color(accent));
 }
 
 pub fn primary_button(ui: &mut egui::Ui, enabled: bool, text: &str) -> egui::Response {

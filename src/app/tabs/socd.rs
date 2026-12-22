@@ -22,17 +22,17 @@ impl VirgoProApp {
             card_frame().show(&mut cols[0], |ui| {
                 section_header(
                     ui,
-                    "Configurador de Teclas Avançadas",
-                    "Recursos gravados diretamente na memória do teclado (zero dependência do PC)",
+                    "Ação da tecla",
+                    "As ações ficam salvas no teclado.",
                 );
 
                 ui.horizontal_wrapped(|ui| {
                     let modes = [
-                        (AdvancedSubMode::Dks, "DKS (4 Estágios)"),
-                        (AdvancedSubMode::ModTap, "Mod Tap (MT)"),
-                        (AdvancedSubMode::Toggle, "Toggle (TGL)"),
-                        (AdvancedSubMode::Socd, "SOCD (Snap Tap)"),
-                        (AdvancedSubMode::RapidShift, "Rapid Shift (RS)"),
+                        (AdvancedSubMode::Dks, "DKS"),
+                        (AdvancedSubMode::ModTap, "Mod Tap"),
+                        (AdvancedSubMode::Toggle, "Toggle"),
+                        (AdvancedSubMode::Socd, "SOCD"),
+                        (AdvancedSubMode::RapidShift, "Rapid Shift"),
                     ];
                     for (m, label) in modes {
                         if ui
@@ -56,11 +56,11 @@ impl VirgoProApp {
 
             // Right: Active advanced bindings inventory
             card_frame().show(&mut cols[1], |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     section_header(
                         ui,
-                        "Teclas Avançadas Ativas",
-                        "Clique no ícone de lixeira para restaurar a tecla ao padrão",
+                        "Ações salvas",
+                        "Excluir restaura a função original.",
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         pill_badge(ui, &format!("{} ativas", entries.len()), ACCENT_VIOLET);
@@ -70,7 +70,7 @@ impl VirgoProApp {
                 if entries.is_empty() {
                     sub_card_frame(false).show(ui, |ui| {
                         ui.label(
-                            RichText::new("Nenhuma tecla avançada configurada ainda.\nExperimente um preset ao lado (ex.: W com DKS de Corrida, CapsLock Mod Tap ou A+D Snap Tap).")
+                            RichText::new("Nenhuma ação salva. Selecione uma tecla e escolha uma função.")
                                 .color(TEXT_MUTED),
                         );
                     });
@@ -157,7 +157,7 @@ impl VirgoProApp {
                                 };
 
                                 sub_card_frame(false).show(ui, |ui| {
-                                    ui.horizontal(|ui| {
+                                    ui.horizontal_wrapped(|ui| {
                                         pill_badge(ui, tag, col);
                                         ui.vertical(|ui| {
                                             ui.label(RichText::new(title).strong().color(TEXT_PRIMARY));
@@ -198,7 +198,7 @@ impl VirgoProApp {
         let pr_max = self.device_info.pr_max_mm().max(pr_min + 0.5);
         let step = self.device_info.key_step_mm as f64;
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Tecla Física:");
             egui::ComboBox::from_id_salt("dks_target_combo")
                 .selected_text(key_label(self.dks_target_key))
@@ -252,7 +252,7 @@ impl VirgoProApp {
         ui.add_space(6.0);
 
         for row_idx in 0..4 {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(format!("#{}", row_idx + 1)).monospace().color(TEXT_MUTED));
                 let cur_label = self.dks_row_keys[row_idx]
                     .map(key_label)
@@ -345,7 +345,7 @@ impl VirgoProApp {
             format!("↑ {:.1}mm", self.dks_low_mm),
         ];
         let left = rect.min.x + 52.0;
-        let right = rect.max.x - 16.0;
+        let right = rect.max.x - 32.0;
         let col_x = |stage: u8| -> f32 {
             left + (stage.min(3) as f32 / 3.0) * (right - left).max(1.0)
         };
@@ -410,7 +410,7 @@ impl VirgoProApp {
         );
         ui.add_space(6.0);
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Tecla Física:");
             egui::ComboBox::from_id_salt("mt_target")
                 .selected_text(key_label(self.mt_target_key))
@@ -427,7 +427,7 @@ impl VirgoProApp {
             }
         });
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Tap:");
             egui::ComboBox::from_id_salt("mt_tap")
                 .selected_text(key_label(self.mt_tap_key))
@@ -491,7 +491,7 @@ impl VirgoProApp {
         );
         ui.add_space(6.0);
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Tecla Física:");
             egui::ComboBox::from_id_salt("tgl_target")
                 .selected_text(key_label(self.tgl_target_key))
@@ -561,7 +561,7 @@ impl VirgoProApp {
         ui.label(RichText::new(desc).color(TEXT_MUTED).size(12.0));
         ui.add_space(6.0);
 
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Tecla 1:");
             egui::ComboBox::from_id_salt("socd_k1")
                 .selected_text(key_label(self.socd_key1))
