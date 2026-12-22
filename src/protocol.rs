@@ -495,6 +495,7 @@ pub struct KeyAction {
     pub hid_code: u8,
 }
 
+#[allow(dead_code)]
 impl KeyAction {
     pub fn normal(hid_usage: u8) -> Self {
         Self {
