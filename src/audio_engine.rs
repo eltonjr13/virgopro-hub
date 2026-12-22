@@ -78,8 +78,8 @@ mod win_impl {
     use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
     use windows::Win32::Media::Audio::{
         eCapture, eConsole, eRender, IAudioAutoGainControl, IAudioBass, IAudioClient,
-        IAudioLoudness, IAudioMidrange, IAudioSessionControl2, IAudioSessionManager2,
-        IAudioTreble, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, IPart, ISimpleAudioVolume,
+        IAudioLoudness, IAudioMidrange, IAudioSessionControl2, IAudioSessionManager2, IAudioTreble,
+        IDeviceTopology, IMMDevice, IMMDeviceEnumerator, IPart, ISimpleAudioVolume,
         MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
     };
     use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
@@ -117,7 +117,11 @@ mod win_impl {
             }
         }
 
-        fn list_endpoints(&self, is_capture: bool, include_topology: bool) -> Vec<AudioEndpointSnapshot> {
+        fn list_endpoints(
+            &self,
+            is_capture: bool,
+            include_topology: bool,
+        ) -> Vec<AudioEndpointSnapshot> {
             let mut out = Vec::new();
             unsafe {
                 let flow = if is_capture { eCapture } else { eRender };
@@ -127,7 +131,10 @@ mod win_impl {
                     .ok()
                     .and_then(|d| device_id_string(&d));
 
-                let Ok(col) = self.enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) else {
+                let Ok(col) = self
+                    .enumerator
+                    .EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)
+                else {
                     return out;
                 };
                 let count = col.GetCount().unwrap_or(0);
@@ -193,7 +200,9 @@ mod win_impl {
                     };
                     let count = senum.GetCount().unwrap_or(0);
                     for i in 0..count {
-                        let Ok(ctrl) = senum.GetSession(i) else { continue };
+                        let Ok(ctrl) = senum.GetSession(i) else {
+                            continue;
+                        };
                         let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
                             continue;
                         };
@@ -235,7 +244,7 @@ mod win_impl {
                     }
                 }
             }
-            out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+            out.sort_by_key(|session| session.name.to_lowercase());
             out
         }
 
@@ -298,7 +307,9 @@ mod win_impl {
                 let senum = mgr.GetSessionEnumerator().map_err(|e| e.to_string())?;
                 let count = senum.GetCount().unwrap_or(0);
                 for i in 0..count {
-                    let Ok(ctrl) = senum.GetSession(i) else { continue };
+                    let Ok(ctrl) = senum.GetSession(i) else {
+                        continue;
+                    };
                     let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
                         continue;
                     };
@@ -430,11 +441,7 @@ mod win_impl {
 
     unsafe fn activate_part_interface<T: Interface>(part: &IPart) -> Option<T> {
         let mut ptr: *mut std::ffi::c_void = std::ptr::null_mut();
-        if part
-            .Activate(CLSCTX_ALL.0, &T::IID, Some(&mut ptr))
-            .is_ok()
-            && !ptr.is_null()
-        {
+        if part.Activate(CLSCTX_ALL.0, &T::IID, Some(&mut ptr)).is_ok() && !ptr.is_null() {
             Some(T::from_raw(ptr))
         } else {
             None
@@ -464,8 +471,12 @@ mod win_impl {
                 continue;
             };
             for i in 0..subunits {
-                let Ok(sub) = topo.GetSubunit(i) else { continue };
-                let Ok(part) = sub.cast::<IPart>() else { continue };
+                let Ok(sub) = topo.GetSubunit(i) else {
+                    continue;
+                };
+                let Ok(part) = sub.cast::<IPart>() else {
+                    continue;
+                };
                 if let Some(agc) = activate_part_interface::<IAudioAutoGainControl>(&part) {
                     return Some(agc);
                 }
@@ -490,8 +501,12 @@ mod win_impl {
                 continue;
             };
             for i in 0..subunits {
-                let Ok(sub) = topo.GetSubunit(i) else { continue };
-                let Ok(part) = sub.cast::<IPart>() else { continue };
+                let Ok(sub) = topo.GetSubunit(i) else {
+                    continue;
+                };
+                let Ok(part) = sub.cast::<IPart>() else {
+                    continue;
+                };
                 if let Some(agc) = activate_part_interface::<IAudioAutoGainControl>(&part) {
                     found.push("Hardware AGC".to_string());
                     if agc_state.is_none() {
@@ -521,7 +536,9 @@ mod win_impl {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = vec![0u16; 512];
         let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(h, Default::default(), PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+        let ok =
+            QueryFullProcessImageNameW(h, Default::default(), PWSTR(buf.as_mut_ptr()), &mut len)
+                .is_ok();
         let _ = CloseHandle(h);
         if !ok || len == 0 {
             return None;

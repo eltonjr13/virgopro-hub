@@ -188,9 +188,11 @@ mod tests {
         let mut mc = MouseConfig::default();
         mc.set_dpi(0, 1600);
         mc.set_motion_sync(true);
-        let mut aud = AudioProfileSettings::default();
-        aud.apply_on_switch = true;
-        aud.output_volume_percent = 65.0;
+        let aud = AudioProfileSettings {
+            apply_on_switch: true,
+            output_volume_percent: 65.0,
+            ..Default::default()
+        };
         legacy_prof.mouse_config = Some(mc.clone());
         legacy_prof.audio = Some(aud.clone());
 

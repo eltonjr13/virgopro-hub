@@ -30,29 +30,41 @@ impl VirgoProApp {
             })
             .or_else(|| endpoints.iter().find(|e| e.is_default))
             .or_else(|| endpoints.first());
-        ui.columns(2,|cols|{
+        ui.columns(2, |cols| {
             let angle=if mic{&mut self.studio.mic}else{&mut self.studio.headset};
             crate::app::models::device_view(&mut cols[0],angle,&mut self.studio.cache,mic,None);
-            card_frame().show(&mut cols[1],|ui|{
+            card_frame().show(&mut cols[1],|ui| {
                 ui.set_min_height(237.);
                 ui.set_min_width(ui.available_width());
-                ui.horizontal(|ui|{
-                    section_header(ui,if mic{"Microfone"}else if target.is_some_and(|ep|ep.is_l80){"Headset L80"}else{"Saída de áudio"},"");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
+                ui.horizontal(|ui| {
+                    let title=if mic {
+                        "Microfone"
+                    } else if target.is_some_and(|ep|ep.is_l80){
+                        "Headset L80"
+                    } else {
+                        "Saída de áudio"
+                    };
+                    section_header(ui,title,"");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui| {
                         if ui.button("Atualizar").clicked(){let _=self.cmd_tx.send(WorkerCmd::AudioRefresh);}
                     });
                 });
                 if let Some(ep)=target{
                     self.render_endpoint_card(ui,ep);
-                    if !mic && ep.is_l80{ui.label(RichText::new("O receptor do L80 não informa a carga da bateria.").size(12.).color(TEXT_MUTED));}
+                    if !mic && ep.is_l80{
+ui.label(RichText::new("O receptor do L80 não informa a carga da bateria.").size(12.).color(TEXT_MUTED));}
                 }else{
-                    ui.label(if mic{"Nenhum microfone ativo. Conecte um dispositivo de entrada no Windows."}else{"Nenhuma saída disponível. Conecte o receptor ou selecione uma saída no Windows."});
+                    ui.label(if mic{
+                        "Nenhum microfone ativo. Conecte um dispositivo de entrada no Windows."
+                    }else{
+                        "Nenhuma saída disponível. Conecte o receptor ou selecione uma saída no Windows."
+                    });
                 }
             });
         });
         ui.add_space(8.);
         ui.columns(2, |cols| {
-            card_frame().show(&mut cols[0],|ui|{
+            card_frame().show(&mut cols[0],|ui| {
                 ui.set_min_width(ui.available_width());
                 section_header(ui,if mic{"Outros microfones"}else{"Outras saídas"},"");
                 if endpoints.len()<=1{
@@ -225,18 +237,14 @@ impl VirgoProApp {
                     "Ajuste o volume de cada aplicativo aberto.",
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
-                    pill_badge(
-                        ui,
-                        &format!("{} sessões", sessions.len()),
-                        ACCENT_VIOLET,
-                    );
+                    pill_badge(ui, &format!("{} sessões", sessions.len()), ACCENT_VIOLET);
                 });
             });
 
             if sessions.is_empty() {
                 sub_card_frame(false).show(ui, |ui| {
                     ui.label(
-                        RichText::new("Nenhum aplicativo tocando áudio no momento. Abra um jogo, Discord, Spotify ou navegador para controlar o volume individualmente aqui.")
+                        RichText::new("Os aplicativos aparecem aqui quando reproduzem áudio.")
                             .color(TEXT_MUTED),
                     );
                 });
@@ -250,11 +258,7 @@ impl VirgoProApp {
                                     .monospace()
                                     .color(TEXT_PRIMARY),
                             );
-                            pill_badge(
-                                ui,
-                                &short_endpoint_label(&s.endpoint_name),
-                                TEXT_SECONDARY,
-                            );
+                            pill_badge(ui, &short_endpoint_label(&s.endpoint_name), TEXT_SECONDARY);
 
                             let mute_txt = if s.muted { "Mudo" } else { "Som" };
                             if ui

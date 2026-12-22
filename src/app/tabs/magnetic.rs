@@ -28,7 +28,13 @@ impl VirgoProApp {
             // Left card: Actuation & Rapid Trigger Controls
             card_frame().show(&mut cols[0], |ui| {
                 let disabled = !self.connected || self.selected_keys.is_empty();
-                let hint=if !self.connected{"Conecte o teclado para alterar os ajustes."}else if self.selected_keys.is_empty(){"Selecione uma tecla no modelo acima."}else{""};
+                let hint = if !self.connected {
+                    "Conecte o teclado para alterar os ajustes."
+                } else if self.selected_keys.is_empty() {
+                    "Selecione uma tecla no modelo acima."
+                } else {
+                    ""
+                };
                 section_header(ui,"Curso das teclas",hint);
                 ui.add_enabled_ui(!disabled,|ui|{
                     for (name,value,range) in [

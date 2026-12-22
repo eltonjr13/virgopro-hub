@@ -7,9 +7,7 @@ use eframe::egui;
 use crate::audio_engine::{AudioProfileSettings, AudioSystemSnapshot, WindowsAudioEngine};
 use crate::hid_driver::VirgoProDevice;
 use crate::mouse_driver::{AjazzMouseDevice, MouseDeviceInfo};
-use crate::mouse_protocol::{
-    default_mouse_buttons, MouseBattery, MouseButtonBinding, MouseConfig,
-};
+use crate::mouse_protocol::{default_mouse_buttons, MouseBattery, MouseButtonBinding, MouseConfig};
 use crate::profiles::{normalize_exe_name, AppConfig, KeyboardProfile};
 use crate::protocol::{DeviceInfo, GeneralSettings, TelemetryDecoder, TelemetryEvent};
 use crate::window_monitor::{get_foreground_app, ActiveWindowApp};
@@ -22,7 +20,10 @@ pub(in crate::app) enum WorkerCmd {
     WriteGeneral(GeneralSettings),
     WriteKeyTravels(Vec<u8>),
     WriteCustomRgb(Vec<u8>),
-    WriteAdvanced { keymap: Vec<u8>, advanced: Vec<u8> },
+    WriteAdvanced {
+        keymap: Vec<u8>,
+        advanced: Vec<u8>,
+    },
     SetLiveTest(bool),
     SetCalibration(bool),
 
@@ -36,10 +37,22 @@ pub(in crate::app) enum WorkerCmd {
     // Audio (Windows Core Audio / L80)
     AudioRefresh,
     AudioSetFastPoll(bool),
-    AudioSetEndpointVolume { id: String, percent: f32 },
-    AudioSetEndpointMute { id: String, muted: bool },
-    AudioSetEndpointBalance { id: String, balance: f32 },
-    AudioSetEndpointAgc { id: String, enabled: bool },
+    AudioSetEndpointVolume {
+        id: String,
+        percent: f32,
+    },
+    AudioSetEndpointMute {
+        id: String,
+        muted: bool,
+    },
+    AudioSetEndpointBalance {
+        id: String,
+        balance: f32,
+    },
+    AudioSetEndpointAgc {
+        id: String,
+        enabled: bool,
+    },
     AudioSetSessionVolume {
         endpoint_id: String,
         pid: u32,
@@ -247,8 +260,9 @@ pub(in crate::app) fn run_worker_thread(
                             Ok(()) => {
                                 let _ = evt_tx.send(WorkerEvent::Toast {
                                     ok: true,
-                                    msg: "Teclas avançadas (DKS/MT/TGL/SOCD/RS) gravadas no teclado!"
-                                        .to_string(),
+                                    msg:
+                                        "Teclas avançadas (DKS/MT/TGL/SOCD/RS) gravadas no teclado!"
+                                            .to_string(),
                                 });
                             }
                             Err(e) => {
@@ -670,7 +684,9 @@ fn read_full_keyboard_state(dev: &VirgoProDevice) -> Result<WorkerEvent, String>
 fn read_full_mouse_state(dev: &AjazzMouseDevice) -> Result<WorkerEvent, String> {
     let config = dev.read_config().map_err(|e| e.to_string())?;
     let battery = dev.read_battery().ok();
-    let buttons = dev.read_buttons().unwrap_or_else(|_| default_mouse_buttons());
+    let buttons = dev
+        .read_buttons()
+        .unwrap_or_else(|_| default_mouse_buttons());
     Ok(WorkerEvent::MouseConnected {
         info: dev.info.clone(),
         battery,

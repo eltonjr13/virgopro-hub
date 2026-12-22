@@ -151,7 +151,11 @@ impl DeviceInfo {
         let u16_le = |lo: usize, hi: usize| u16::from_le_bytes([buf[lo], buf[hi]]);
 
         let step_raw = buf[16];
-        let unit = if (step_raw & 0x80) != 0 { 0.001f32 } else { 0.01f32 };
+        let unit = if (step_raw & 0x80) != 0 {
+            0.001f32
+        } else {
+            0.01f32
+        };
         let mult = (step_raw & 0x7F) as f32;
         let key_step_mm = if mult > 0.0 {
             ((mult * unit) * 1000.0).round() / 1000.0
@@ -270,25 +274,158 @@ pub struct LightModeInfo {
 }
 
 pub const LIGHT_MODES: &[LightModeInfo] = &[
-    LightModeInfo { id: 0,  name: "Onda (Wave)",         has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: true  },
-    LightModeInfo { id: 1,  name: "Nuvem Colorida",      has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: true  },
-    LightModeInfo { id: 2,  name: "Neon",                has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: false },
-    LightModeInfo { id: 3,  name: "Espiral (Swirl)",     has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: true  },
-    LightModeInfo { id: 4,  name: "Florescer (Bloom)",   has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: false },
-    LightModeInfo { id: 5,  name: "Voo (Fly)",           has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 6,  name: "Travessia (Cross)",   has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 7,  name: "Chuva (Rain)",        has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 8,  name: "Espectro (Spectrum)", has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: false },
-    LightModeInfo { id: 9,  name: "Respiração",          has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 10, name: "Estático (Fixo)",     has_brightness: true,  has_speed: false, has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 11, name: "Ondulação (Ripple)",  has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 12, name: "Laser",               has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 13, name: "Ponto Único",         has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 14, name: "Difusão (Spread)",    has_brightness: true,  has_speed: false, has_direction: true,  has_rgb: false },
-    LightModeInfo { id: 15, name: "Varredura (Scan)",    has_brightness: true,  has_speed: false, has_direction: false, has_rgb: true  },
-    LightModeInfo { id: 16, name: "Gradiente",           has_brightness: true,  has_speed: false, has_direction: false, has_rgb: false },
-    LightModeInfo { id: 17, name: "Custom por Tecla",    has_brightness: true,  has_speed: false, has_direction: false, has_rgb: false },
-    LightModeInfo { id: 18, name: "Desligado",           has_brightness: false, has_speed: false, has_direction: false, has_rgb: false },
+    LightModeInfo {
+        id: 0,
+        name: "Onda (Wave)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: true,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 1,
+        name: "Nuvem Colorida",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: true,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 2,
+        name: "Neon",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: true,
+        has_rgb: false,
+    },
+    LightModeInfo {
+        id: 3,
+        name: "Espiral (Swirl)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: true,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 4,
+        name: "Florescer (Bloom)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: false,
+    },
+    LightModeInfo {
+        id: 5,
+        name: "Voo (Fly)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 6,
+        name: "Travessia (Cross)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 7,
+        name: "Chuva (Rain)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 8,
+        name: "Espectro (Spectrum)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: false,
+    },
+    LightModeInfo {
+        id: 9,
+        name: "Respiração",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 10,
+        name: "Estático (Fixo)",
+        has_brightness: true,
+        has_speed: false,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 11,
+        name: "Ondulação (Ripple)",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 12,
+        name: "Laser",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 13,
+        name: "Ponto Único",
+        has_brightness: true,
+        has_speed: true,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 14,
+        name: "Difusão (Spread)",
+        has_brightness: true,
+        has_speed: false,
+        has_direction: true,
+        has_rgb: false,
+    },
+    LightModeInfo {
+        id: 15,
+        name: "Varredura (Scan)",
+        has_brightness: true,
+        has_speed: false,
+        has_direction: false,
+        has_rgb: true,
+    },
+    LightModeInfo {
+        id: 16,
+        name: "Gradiente",
+        has_brightness: true,
+        has_speed: false,
+        has_direction: false,
+        has_rgb: false,
+    },
+    LightModeInfo {
+        id: 17,
+        name: "Custom por Tecla",
+        has_brightness: true,
+        has_speed: false,
+        has_direction: false,
+        has_rgb: false,
+    },
+    LightModeInfo {
+        id: 18,
+        name: "Desligado",
+        has_brightness: false,
+        has_speed: false,
+        has_direction: false,
+        has_rgb: false,
+    },
 ];
 
 /// Wrapper around the 64-byte `getdData` / `setData` settings block.
@@ -903,17 +1040,15 @@ pub fn parse_advanced_keys(keymap: &[u8], adv_storage: &[u8]) -> Vec<AdvancedKey
                     }));
                 }
             }
-            132 if slice.len() >= 8 => {
-                if seen_offsets.insert(off) {
-                    entries.push(AdvancedKeyEntry::RapidShift(RapidShiftBinding {
-                        key1_index: slice[2],
-                        key1_code_type: slice[3],
-                        key1_hid_code: slice[4],
-                        key2_index: slice[5],
-                        key2_code_type: slice[6],
-                        key2_hid_code: slice[7],
-                    }));
-                }
+            132 if slice.len() >= 8 && seen_offsets.insert(off) => {
+                entries.push(AdvancedKeyEntry::RapidShift(RapidShiftBinding {
+                    key1_index: slice[2],
+                    key1_code_type: slice[3],
+                    key1_hid_code: slice[4],
+                    key2_index: slice[5],
+                    key2_code_type: slice[6],
+                    key2_hid_code: slice[7],
+                }));
             }
             _ => {}
         }
@@ -931,7 +1066,8 @@ pub fn encode_advanced_keys(
 ) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut keymap = current_keymap.to_vec();
     for i in (0..keymap.len()).step_by(3) {
-        if i + 2 < keymap.len() && (128..=132).contains(&keymap[i]) && i + 2 < default_keymap.len() {
+        if i + 2 < keymap.len() && (128..=132).contains(&keymap[i]) && i + 2 < default_keymap.len()
+        {
             keymap[i] = default_keymap[i];
             keymap[i + 1] = default_keymap[i + 1];
             keymap[i + 2] = default_keymap[i + 2];
@@ -1007,13 +1143,7 @@ impl TelemetryDecoder {
         events
     }
 
-    fn feed_pair(
-        &mut self,
-        key_idx: u8,
-        val: u8,
-        key_step_mm: f32,
-        out: &mut Vec<TelemetryEvent>,
-    ) {
+    fn feed_pair(&mut self, key_idx: u8, val: u8, key_step_mm: f32, out: &mut Vec<TelemetryEvent>) {
         // Calibration confirmed flag (0x24 = 36)
         if val == 36 {
             out.push(TelemetryEvent::CalibrationDone { key_index: key_idx });
@@ -1167,7 +1297,7 @@ mod tests {
         let mut dec = TelemetryDecoder::default();
         // Travel 20 (2.0mm at 0.1mm step) -> lo=20 (0x14), hi=0
         assert!(dec.feed(&[17, 0x40 | 0x14], 0.1).is_empty());
-        let evs = dec.feed(&[17, 0x40 | 0x00], 0.1);
+        let evs = dec.feed(&[17, 0x40], 0.1);
         assert_eq!(evs.len(), 1);
         match evs[0] {
             TelemetryEvent::Travel {
@@ -1193,6 +1323,9 @@ mod tests {
 
         // Calibration confirmed (0x24 = 36)
         let evs3 = dec.feed(&[17, 36], 0.1);
-        assert_eq!(evs3, vec![TelemetryEvent::CalibrationDone { key_index: 17 }]);
+        assert_eq!(
+            evs3,
+            vec![TelemetryEvent::CalibrationDone { key_index: 17 }]
+        );
     }
 }

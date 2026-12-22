@@ -27,7 +27,11 @@ fn main() {
 
     let native_options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_icon(eframe::egui::IconData{rgba:tray::mark_rgba(),width:32,height:32})
+            .with_icon(eframe::egui::IconData {
+                rgba: tray::mark_rgba(),
+                width: 32,
+                height: 32,
+            })
             .with_title("kaoz.hard  /  VirgoPro Hub")
             .with_inner_size([1340.0, 860.0])
             .with_min_inner_size([1080.0, 680.0]),
@@ -141,10 +145,7 @@ fn run_probe() {
         Ok(mouse) => {
             println!("Mouse conectado: {:#?}", mouse.info);
             match mouse.read_battery() {
-                Ok(bat) => println!(
-                    "Bateria: {}% (carregando={})",
-                    bat.percent, bat.charging
-                ),
+                Ok(bat) => println!("Bateria: {}% (carregando={})", bat.percent, bat.charging),
                 Err(e) => println!("Erro lendo bateria: {}", e),
             }
             match mouse.read_config() {
@@ -220,7 +221,13 @@ fn run_probe() {
                 println!(
                     "  {} [{}] vol={:.0}% mute={} {}Hz/{}bit peak={:.2} hw={:?}",
                     ep.name,
-                    if ep.is_l80 { "L80" } else if ep.is_default { "PADRÃO" } else { "ATIVO" },
+                    if ep.is_l80 {
+                        "L80"
+                    } else if ep.is_default {
+                        "PADRÃO"
+                    } else {
+                        "ATIVO"
+                    },
                     ep.volume_percent,
                     ep.muted,
                     ep.sample_rate_hz,

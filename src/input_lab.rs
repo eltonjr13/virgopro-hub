@@ -27,8 +27,14 @@ enum StrafePhase {
     Idle,
     HoldingA,
     HoldingB,
-    Overlap { prev_was_a: bool, started_at: Instant },
-    Gap { prev_was_a: bool, started_at: Instant },
+    Overlap {
+        prev_was_a: bool,
+        started_at: Instant,
+    },
+    Gap {
+        prev_was_a: bool,
+        started_at: Instant,
+    },
 }
 
 /// Real-time Hall-effect Input Lab & Counter-Strafe Trainer.

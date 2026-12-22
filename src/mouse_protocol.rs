@@ -109,39 +109,247 @@ pub const MOUSE_BUTTON_NAMES: [&str; 8] = [
 ];
 
 pub const MOUSE_BUTTON_PRESETS: &[MouseButtonPreset] = &[
-    MouseButtonPreset { label: "Clique Esquerdo", binding: MouseButtonBinding { kind: 32, code1: 1, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Clique Direito", binding: MouseButtonBinding { kind: 32, code1: 2, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Clique do Meio", binding: MouseButtonBinding { kind: 32, code1: 4, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Voltar (Back)", binding: MouseButtonBinding { kind: 32, code1: 8, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Avançar (Forward)", binding: MouseButtonBinding { kind: 32, code1: 16, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "DPI Loop +", binding: MouseButtonBinding { kind: 33, code1: 85, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Scroll Cima", binding: MouseButtonBinding { kind: 33, code1: 56, code2: 1, code3: 0 } },
-    MouseButtonPreset { label: "Scroll Baixo", binding: MouseButtonBinding { kind: 33, code1: 56, code2: 255, code3: 0 } },
-    MouseButtonPreset { label: "Desativar Botão", binding: MouseButtonBinding { kind: 32, code1: 0, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Mídia: Volume +", binding: MouseButtonBinding { kind: 48, code1: 233, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Mídia: Volume -", binding: MouseButtonBinding { kind: 48, code1: 234, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Mídia: Mute", binding: MouseButtonBinding { kind: 48, code1: 226, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Mídia: Play/Pause", binding: MouseButtonBinding { kind: 48, code1: 205, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Mídia: Próxima Faixa", binding: MouseButtonBinding { kind: 48, code1: 181, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Mídia: Faixa Anterior", binding: MouseButtonBinding { kind: 48, code1: 182, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Tecla: Space", binding: MouseButtonBinding { kind: 16, code1: 0, code2: 44, code3: 0 } },
-    MouseButtonPreset { label: "Tecla: LCtrl", binding: MouseButtonBinding { kind: 16, code1: 1, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Tecla: LShift", binding: MouseButtonBinding { kind: 16, code1: 2, code2: 0, code3: 0 } },
-    MouseButtonPreset { label: "Tecla: Esc", binding: MouseButtonBinding { kind: 16, code1: 0, code2: 41, code3: 0 } },
-    MouseButtonPreset { label: "Atalho: Copiar (Ctrl+C)", binding: MouseButtonBinding { kind: 16, code1: 1, code2: 6, code3: 0 } },
-    MouseButtonPreset { label: "Atalho: Colar (Ctrl+V)", binding: MouseButtonBinding { kind: 16, code1: 1, code2: 25, code3: 0 } },
+    MouseButtonPreset {
+        label: "Clique Esquerdo",
+        binding: MouseButtonBinding {
+            kind: 32,
+            code1: 1,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Clique Direito",
+        binding: MouseButtonBinding {
+            kind: 32,
+            code1: 2,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Clique do Meio",
+        binding: MouseButtonBinding {
+            kind: 32,
+            code1: 4,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Voltar (Back)",
+        binding: MouseButtonBinding {
+            kind: 32,
+            code1: 8,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Avançar (Forward)",
+        binding: MouseButtonBinding {
+            kind: 32,
+            code1: 16,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "DPI Loop +",
+        binding: MouseButtonBinding {
+            kind: 33,
+            code1: 85,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Scroll Cima",
+        binding: MouseButtonBinding {
+            kind: 33,
+            code1: 56,
+            code2: 1,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Scroll Baixo",
+        binding: MouseButtonBinding {
+            kind: 33,
+            code1: 56,
+            code2: 255,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Desativar Botão",
+        binding: MouseButtonBinding {
+            kind: 32,
+            code1: 0,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Mídia: Volume +",
+        binding: MouseButtonBinding {
+            kind: 48,
+            code1: 233,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Mídia: Volume -",
+        binding: MouseButtonBinding {
+            kind: 48,
+            code1: 234,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Mídia: Mute",
+        binding: MouseButtonBinding {
+            kind: 48,
+            code1: 226,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Mídia: Play/Pause",
+        binding: MouseButtonBinding {
+            kind: 48,
+            code1: 205,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Mídia: Próxima Faixa",
+        binding: MouseButtonBinding {
+            kind: 48,
+            code1: 181,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Mídia: Faixa Anterior",
+        binding: MouseButtonBinding {
+            kind: 48,
+            code1: 182,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Tecla: Space",
+        binding: MouseButtonBinding {
+            kind: 16,
+            code1: 0,
+            code2: 44,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Tecla: LCtrl",
+        binding: MouseButtonBinding {
+            kind: 16,
+            code1: 1,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Tecla: LShift",
+        binding: MouseButtonBinding {
+            kind: 16,
+            code1: 2,
+            code2: 0,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Tecla: Esc",
+        binding: MouseButtonBinding {
+            kind: 16,
+            code1: 0,
+            code2: 41,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Atalho: Copiar (Ctrl+C)",
+        binding: MouseButtonBinding {
+            kind: 16,
+            code1: 1,
+            code2: 6,
+            code3: 0,
+        },
+    },
+    MouseButtonPreset {
+        label: "Atalho: Colar (Ctrl+V)",
+        binding: MouseButtonBinding {
+            kind: 16,
+            code1: 1,
+            code2: 25,
+            code3: 0,
+        },
+    },
 ];
 
 pub fn default_mouse_buttons() -> [MouseButtonBinding; 8] {
     [
-        MouseButtonBinding { kind: 32, code1: 1, code2: 0, code3: 0 },
-        MouseButtonBinding { kind: 32, code1: 2, code2: 0, code3: 0 },
-        MouseButtonBinding { kind: 32, code1: 4, code2: 0, code3: 0 },
-        MouseButtonBinding { kind: 32, code1: 8, code2: 0, code3: 0 },
-        MouseButtonBinding { kind: 32, code1: 16, code2: 0, code3: 0 },
-        MouseButtonBinding { kind: 33, code1: 85, code2: 0, code3: 0 },
-        MouseButtonBinding { kind: 33, code1: 56, code2: 1, code3: 0 },
-        MouseButtonBinding { kind: 33, code1: 56, code2: 255, code3: 0 },
+        MouseButtonBinding {
+            kind: 32,
+            code1: 1,
+            code2: 0,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 32,
+            code1: 2,
+            code2: 0,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 32,
+            code1: 4,
+            code2: 0,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 32,
+            code1: 8,
+            code2: 0,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 32,
+            code1: 16,
+            code2: 0,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 33,
+            code1: 85,
+            code2: 0,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 33,
+            code1: 56,
+            code2: 1,
+            code3: 0,
+        },
+        MouseButtonBinding {
+            kind: 33,
+            code1: 56,
+            code2: 255,
+            code3: 0,
+        },
     ]
 }
 
@@ -240,7 +448,11 @@ impl MouseConfig {
 
     /// 1 = 1.0 mm (Low), 2 = 2.0 mm (High)
     pub fn lod_mm(&self) -> u8 {
-        if self.raw[49] == 2 { 2 } else { 1 }
+        if self.raw[49] == 2 {
+            2
+        } else {
+            1
+        }
     }
     pub fn set_lod_mm(&mut self, mm: u8) {
         self.raw[49] = if mm >= 2 { 2 } else { 1 };
@@ -413,7 +625,12 @@ pub fn parse_version_response(resp: &[u8]) -> String {
             '0'
         }
     };
-    format!("{}.{}.{}", digit(resp[23]), digit(resp[24]), digit(resp[25]))
+    format!(
+        "{}.{}.{}",
+        digit(resp[23]),
+        digit(resp[24]),
+        digit(resp[25])
+    )
 }
 
 #[cfg(test)]

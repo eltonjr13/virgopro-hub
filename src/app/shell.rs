@@ -358,10 +358,13 @@ impl VirgoProApp {
                     .inner_margin(Margin::symmetric(12, 18)),
             )
             .show(ctx, |ui| self.sidebar(ui));
-        egui::TopBottomPanel::bottom("status").frame(Frame::new().fill(BG_SIDEBAR).inner_margin(Margin::symmetric(22,7))).show(ctx,|ui|{
+        egui::TopBottomPanel::bottom("status")
+.frame(Frame::new().fill(BG_SIDEBAR).inner_margin(Margin::symmetric(22,7))).show(ctx,|ui|{
             ui.horizontal(|ui|{
                 let hint=match self.active_tab{
-                    _ if self.active_tab.shows_keyboard_canvas() && self.studio.orbit => "Arraste para girar. Clique em Girar novamente para editar as teclas.",
+                    _ if self.active_tab.shows_keyboard_canvas() && self.studio.orbit => {
+"Arraste para girar. Clique em Girar novamente para editar as teclas."
+},
                     ActiveTab::Mouse=>"Arraste o mouse 3D para girar. Clique em um botão para remapeá-lo.",
                     ActiveTab::Audio=>"Arraste para girar. Clique duas vezes para restaurar a vista.",
                     ActiveTab::Profiles=>"Vincule perfis a aplicativos para alternar os ajustes automaticamente.",
@@ -374,7 +377,8 @@ impl VirgoProApp {
                 };
                 ui.label(RichText::new(msg).size(12.).color(col));
                 ui.with_layout(Layout::right_to_left(Align::Center),|ui|{
-                    if let Some(fg)=&self.current_foreground_app{ui.add(egui::Label::new(RichText::new(&fg.exe_name).monospace().size(11.).color(TEXT_MUTED)).truncate());}
+                    if let Some(fg)=&self.current_foreground_app{
+ui.add(egui::Label::new(RichText::new(&fg.exe_name).monospace().size(11.).color(TEXT_MUTED)).truncate());}
                 });
             });
         });
