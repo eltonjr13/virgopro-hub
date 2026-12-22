@@ -95,7 +95,7 @@ pub struct DeviceInfo {
     pub firmware_version: String,
     pub light_rank_max: u8,
     pub speed_rank_max: u8,
-    /// Precision step in mm (e.g. 0.01 or 0.001)
+    /// Precision step in mm (e.g. 0.1, 0.01, or 0.001)
     pub key_step_mm: f32,
     pub key_max_marker: u16,
     pub pr_max: u16,
@@ -117,26 +117,26 @@ impl Default for DeviceInfo {
             valid_data: false,
             product_id: PID_VIRGOPRO,
             key_rect_size: 225,
-            macro_space_size: 4096,
-            key_size: 68,
+            macro_space_size: 1024,
+            key_size: 69,
             key_travel_size: 750,
-            advanced_key_storage_size: 512,
+            advanced_key_storage_size: 1024,
             device_type: 0,
-            firmware_version: "1.0".to_string(),
+            firmware_version: "0.13".to_string(),
             light_rank_max: 4,
             speed_rank_max: 4,
-            key_step_mm: 0.01,
-            key_max_marker: 400,
-            pr_max: 380,
-            pr_min: 10,
-            fast_pr_max: 350,
-            fast_pr_min: 10,
-            base_deadzone_max: 100,
-            default_press_marker: 200,
-            default_release_marker: 200,
+            key_step_mm: 0.1,
+            key_max_marker: 35,
+            pr_max: 33,
+            pr_min: 5,
+            fast_pr_max: 31,
+            fast_pr_min: 1,
+            base_deadzone_max: 10,
+            default_press_marker: 20,
+            default_release_marker: 20,
             default_fast_trigger_en: false,
-            default_fast_press_marker: 30,
-            default_fast_release_marker: 30,
+            default_fast_press_marker: 1,
+            default_fast_release_marker: 1,
             default_base_deadzone: 0,
         }
     }
@@ -151,11 +151,7 @@ impl DeviceInfo {
         let u16_le = |lo: usize, hi: usize| u16::from_le_bytes([buf[lo], buf[hi]]);
 
         let step_raw = buf[16];
-        let unit = if (step_raw & 0x80) != 0 {
-            0.001f32
-        } else {
-            0.01f32
-        };
+        let unit = if (step_raw & 0x80) != 0 { 0.001f32 } else { 0.01f32 };
         let mult = (step_raw & 0x7F) as f32;
         let key_step_mm = if mult > 0.0 {
             ((mult * unit) * 1000.0).round() / 1000.0
@@ -274,162 +270,28 @@ pub struct LightModeInfo {
 }
 
 pub const LIGHT_MODES: &[LightModeInfo] = &[
-    LightModeInfo {
-        id: 0,
-        name: "Onda (Wave)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: true,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 1,
-        name: "Nuvem Colorida",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: true,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 2,
-        name: "Neon",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: true,
-        has_rgb: false,
-    },
-    LightModeInfo {
-        id: 3,
-        name: "Espiral (Swirl)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: true,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 4,
-        name: "Florescer (Bloom)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: false,
-    },
-    LightModeInfo {
-        id: 5,
-        name: "Voo (Fly)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 6,
-        name: "Travessia (Cross)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 7,
-        name: "Chuva (Rain)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 8,
-        name: "Espectro (Spectrum)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: false,
-    },
-    LightModeInfo {
-        id: 9,
-        name: "Respiração",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 10,
-        name: "Estático (Fixo)",
-        has_brightness: true,
-        has_speed: false,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 11,
-        name: "Ondulação (Ripple)",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 12,
-        name: "Laser",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 13,
-        name: "Ponto Único",
-        has_brightness: true,
-        has_speed: true,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 14,
-        name: "Difusão (Spread)",
-        has_brightness: true,
-        has_speed: false,
-        has_direction: true,
-        has_rgb: false,
-    },
-    LightModeInfo {
-        id: 15,
-        name: "Varredura (Scan)",
-        has_brightness: true,
-        has_speed: false,
-        has_direction: false,
-        has_rgb: true,
-    },
-    LightModeInfo {
-        id: 16,
-        name: "Gradiente",
-        has_brightness: true,
-        has_speed: false,
-        has_direction: false,
-        has_rgb: false,
-    },
-    LightModeInfo {
-        id: 17,
-        name: "Custom por Tecla",
-        has_brightness: true,
-        has_speed: false,
-        has_direction: false,
-        has_rgb: false,
-    },
-    LightModeInfo {
-        id: 18,
-        name: "Desligado",
-        has_brightness: false,
-        has_speed: false,
-        has_direction: false,
-        has_rgb: false,
-    },
+    LightModeInfo { id: 0,  name: "Onda (Wave)",         has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: true  },
+    LightModeInfo { id: 1,  name: "Nuvem Colorida",      has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: true  },
+    LightModeInfo { id: 2,  name: "Neon",                has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: false },
+    LightModeInfo { id: 3,  name: "Espiral (Swirl)",     has_brightness: true,  has_speed: true,  has_direction: true,  has_rgb: true  },
+    LightModeInfo { id: 4,  name: "Florescer (Bloom)",   has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: false },
+    LightModeInfo { id: 5,  name: "Voo (Fly)",           has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 6,  name: "Travessia (Cross)",   has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 7,  name: "Chuva (Rain)",        has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 8,  name: "Espectro (Spectrum)", has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: false },
+    LightModeInfo { id: 9,  name: "Respiração",          has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 10, name: "Estático (Fixo)",     has_brightness: true,  has_speed: false, has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 11, name: "Ondulação (Ripple)",  has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 12, name: "Laser",               has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 13, name: "Ponto Único",         has_brightness: true,  has_speed: true,  has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 14, name: "Difusão (Spread)",    has_brightness: true,  has_speed: false, has_direction: true,  has_rgb: false },
+    LightModeInfo { id: 15, name: "Varredura (Scan)",    has_brightness: true,  has_speed: false, has_direction: false, has_rgb: true  },
+    LightModeInfo { id: 16, name: "Gradiente",           has_brightness: true,  has_speed: false, has_direction: false, has_rgb: false },
+    LightModeInfo { id: 17, name: "Custom por Tecla",    has_brightness: true,  has_speed: false, has_direction: false, has_rgb: false },
+    LightModeInfo { id: 18, name: "Desligado",           has_brightness: false, has_speed: false, has_direction: false, has_rgb: false },
 ];
 
 /// Wrapper around the 64-byte `getdData` / `setData` settings block.
-/// Preserving all 64 raw bytes ensures unknown firmware fields are never clobbered.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GeneralSettings {
     pub raw: Vec<u8>,
@@ -437,7 +299,6 @@ pub struct GeneralSettings {
 
 impl Default for GeneralSettings {
     fn default() -> Self {
-        // Default `Te` from official driver for PID 0x31CB
         let mut raw = vec![0u8; 64];
         raw[2] = 0x04;
         raw[3] = 0x02;
@@ -552,21 +413,13 @@ impl GeneralSettings {
 /// Decoded 10-byte per-key magnetic switch configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeyTravelConfig {
-    /// Actuation point in `key_step_mm` units
     pub press_marker: u16,
-    /// Release point in `key_step_mm` units
     pub release_marker: u16,
-    /// Rapid Trigger enabled (bit 14 of word 2)
     pub rapid_trigger_en: bool,
-    /// Rapid Trigger press sensitivity in `key_step_mm` units (bits 12..0 of word 2)
     pub rt_press_marker: u16,
-    /// Rapid Trigger release sensitivity in `key_step_mm` units (bits 12..0 of word 3)
     pub rt_release_marker: u16,
-    /// Bottom deadzone in `key_step_mm` units (bits 11..0 of word 4)
     pub base_deadzone: u16,
-    /// Switch type id (bits 15..12 of word 4)
     pub switch_type: u8,
-    /// Preserved upper bits of words 2 and 3
     word2_bit15: bool,
     word2_bit13: bool,
     word3_top3: u16,
@@ -634,6 +487,256 @@ impl KeyTravelConfig {
     }
 }
 
+/// Output key action used across DKS, Mod Tap (MT), Toggle (TGL), SOCD, and Rapid Shift (RS).
+/// `code_type = 1` -> normal HID Usage ID (Page 0x07), `code_type = 2` -> modifier bitmask, `code_type = 3` -> mouse button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyAction {
+    pub code_type: u8,
+    pub hid_code: u8,
+}
+
+impl KeyAction {
+    pub fn normal(hid_usage: u8) -> Self {
+        Self {
+            code_type: 1,
+            hid_code: hid_usage,
+        }
+    }
+
+    pub fn modifier(mod_mask: u8) -> Self {
+        Self {
+            code_type: 2,
+            hid_code: mod_mask,
+        }
+    }
+}
+
+/// Single trigger interval inside a DKS row.
+/// Stages: `0` = Press Start (low↓), `1` = Bottom Out (high↓), `2` = Release Start (high↑), `3` = Release End (low↑).
+/// `start_stage == end_stage` fires a tap/pulse at that stage; `start_stage < end_stage` holds between stages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DksSegment {
+    pub start_stage: u8,
+    pub end_stage: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct DksRow {
+    pub action: Option<KeyAction>,
+    pub segments: Vec<DksSegment>,
+}
+
+/// Dynamic Keystroke (`0x80` / 128) — up to 4 output actions triggered at 4 stroke stages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DksBinding {
+    pub key_index: u8,
+    /// Lower threshold in `key_step_mm` units (Stage 0 press & Stage 3 release)
+    pub point_low_marker: u16,
+    /// Upper/bottom threshold in `key_step_mm` units (Stage 1 press & Stage 2 release)
+    pub point_high_marker: u16,
+    pub rows: [DksRow; 4],
+}
+
+impl DksBinding {
+    fn encode_stage_word(stage: u8, low: u16, high: u16) -> [u8; 2] {
+        let marker = match stage {
+            0 | 3 => low,
+            _ => high,
+        } & 0x7FFF;
+        let word = match stage {
+            0 | 1 => marker | 0x8000, // downward stroke bit 15 = 1
+            _ => marker,              // upward release bit 15 = 0
+        };
+        word.to_le_bytes()
+    }
+
+    fn decode_stage_word(word: u16, low: u16, high: u16) -> u8 {
+        let downward = (word & 0x8000) != 0;
+        let val = word & 0x7FFF;
+        let closer_to_high = val.abs_diff(high) < val.abs_diff(low);
+        match (downward, closer_to_high) {
+            (true, false) => 0,
+            (true, true) => 1,
+            (false, true) => 2,
+            (false, false) => 3,
+        }
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut counts = [0u8; 4];
+        let mut seg_bytes = Vec::new();
+
+        for (i, row) in self.rows.iter().enumerate() {
+            if let Some(action) = row.action {
+                for seg in &row.segments {
+                    if counts[i] >= 4 {
+                        break;
+                    }
+                    let s = Self::encode_stage_word(
+                        seg.start_stage,
+                        self.point_low_marker,
+                        self.point_high_marker,
+                    );
+                    let e = Self::encode_stage_word(
+                        seg.end_stage,
+                        self.point_low_marker,
+                        self.point_high_marker,
+                    );
+                    seg_bytes.push(action.code_type);
+                    seg_bytes.push(action.hid_code);
+                    seg_bytes.push(s[0]);
+                    seg_bytes.push(s[1]);
+                    seg_bytes.push(e[0]);
+                    seg_bytes.push(e[1]);
+                    counts[i] += 1;
+                }
+            }
+        }
+
+        let [low_lo, low_hi] = self.point_low_marker.to_le_bytes();
+        let [high_lo, high_hi] = self.point_high_marker.to_le_bytes();
+        seg_bytes.extend_from_slice(&[low_lo, low_hi, high_lo, high_hi]);
+
+        let c01 = ((counts[1] & 0x0F) << 4) | (counts[0] & 0x0F);
+        let c23 = ((counts[3] & 0x0F) << 4) | (counts[2] & 0x0F);
+        let payload_len = (2 + seg_bytes.len()) as u8;
+
+        let mut out = Vec::with_capacity(4 + seg_bytes.len());
+        out.push(128);
+        out.push(payload_len);
+        out.push(c01);
+        out.push(c23);
+        out.extend_from_slice(&seg_bytes);
+        out
+    }
+
+    pub fn from_bytes(key_index: u8, slice: &[u8]) -> Option<Self> {
+        if slice.len() < 8 || slice[0] != 128 {
+            return None;
+        }
+        let c0 = (slice[2] & 0x0F) as usize;
+        let c1 = ((slice[2] >> 4) & 0x0F) as usize;
+        let c2 = (slice[3] & 0x0F) as usize;
+        let c3 = ((slice[3] >> 4) & 0x0F) as usize;
+        let counts = [c0, c1, c2, c3];
+        let total_segs: usize = counts.iter().sum();
+        let expected_min = 4 + total_segs * 6 + 4;
+        if slice.len() < expected_min {
+            return None;
+        }
+        let tail = &slice[slice.len() - 4..];
+        let point_low_marker = u16::from_le_bytes([tail[0], tail[1]]);
+        let point_high_marker = u16::from_le_bytes([tail[2], tail[3]]);
+
+        let mut rows: [DksRow; 4] = Default::default();
+        let mut cursor = 4usize;
+        for (row_idx, &cnt) in counts.iter().enumerate() {
+            for _ in 0..cnt {
+                let code_type = slice[cursor];
+                let hid_code = slice[cursor + 1];
+                let sw = u16::from_le_bytes([slice[cursor + 2], slice[cursor + 3]]);
+                let ew = u16::from_le_bytes([slice[cursor + 4], slice[cursor + 5]]);
+                cursor += 6;
+
+                rows[row_idx].action = Some(KeyAction {
+                    code_type,
+                    hid_code,
+                });
+                rows[row_idx].segments.push(DksSegment {
+                    start_stage: Self::decode_stage_word(sw, point_low_marker, point_high_marker),
+                    end_stage: Self::decode_stage_word(ew, point_low_marker, point_high_marker),
+                });
+            }
+        }
+
+        Some(Self {
+            key_index,
+            point_low_marker,
+            point_high_marker,
+            rows,
+        })
+    }
+}
+
+/// Mod Tap (`0x81` / 129) — Hold >= `hold_ms` triggers `hold_action`, Tap triggers `tap_action`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModTapBinding {
+    pub key_index: u8,
+    pub hold_ms: u16,
+    pub hold_action: KeyAction,
+    pub tap_action: KeyAction,
+}
+
+impl ModTapBinding {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let [t_lo, t_hi] = self.hold_ms.to_le_bytes();
+        vec![
+            129,
+            6,
+            t_lo,
+            t_hi,
+            self.hold_action.code_type,
+            self.hold_action.hid_code,
+            self.tap_action.code_type,
+            self.tap_action.hid_code,
+        ]
+    }
+
+    pub fn from_bytes(key_index: u8, slice: &[u8]) -> Option<Self> {
+        if slice.len() < 8 || slice[0] != 129 {
+            return None;
+        }
+        Some(Self {
+            key_index,
+            hold_ms: u16::from_le_bytes([slice[2], slice[3]]),
+            hold_action: KeyAction {
+                code_type: slice[4],
+                hid_code: slice[5],
+            },
+            tap_action: KeyAction {
+                code_type: slice[6],
+                hid_code: slice[7],
+            },
+        })
+    }
+}
+
+/// Toggle Key (`0x82` / 130) — Tap toggles continuous hold ON/OFF; hold >= `hold_ms` acts normally.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToggleBinding {
+    pub key_index: u8,
+    pub hold_ms: u16,
+    pub action: KeyAction,
+}
+
+impl ToggleBinding {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let [t_lo, t_hi] = self.hold_ms.to_le_bytes();
+        vec![
+            130,
+            4,
+            t_lo,
+            t_hi,
+            self.action.code_type,
+            self.action.hid_code,
+        ]
+    }
+
+    pub fn from_bytes(key_index: u8, slice: &[u8]) -> Option<Self> {
+        if slice.len() < 6 || slice[0] != 130 {
+            return None;
+        }
+        Some(Self {
+            key_index,
+            hold_ms: u16::from_le_bytes([slice[2], slice[3]]),
+            action: KeyAction {
+                code_type: slice[4],
+                hid_code: slice[5],
+            },
+        })
+    }
+}
+
 /// SOCD / Snappy Tappy priority mode
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SocdPriority {
@@ -688,9 +791,9 @@ pub struct RapidShiftBinding {
 /// Decoded advanced key entry from the `advancedKeys` storage area + keymap pointers.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AdvancedKeyEntry {
-    Dks { key_index: u8, raw: Vec<u8> },
-    ModTap { key_index: u8, raw: Vec<u8> },
-    Toggle { key_index: u8, raw: Vec<u8> },
+    Dks(DksBinding),
+    ModTap(ModTapBinding),
+    Toggle(ToggleBinding),
     Socd(SocdBinding),
     RapidShift(RapidShiftBinding),
 }
@@ -698,9 +801,9 @@ pub enum AdvancedKeyEntry {
 impl AdvancedKeyEntry {
     pub fn to_bytes(&self) -> Vec<u8> {
         match self {
-            Self::Dks { raw, .. } | Self::ModTap { raw, .. } | Self::Toggle { raw, .. } => {
-                raw.clone()
-            }
+            Self::Dks(d) => d.to_bytes(),
+            Self::ModTap(m) => m.to_bytes(),
+            Self::Toggle(t) => t.to_bytes(),
             Self::Socd(s) => vec![
                 131,
                 (((s.priority as u8) & 0x0F) << 4) | 6,
@@ -726,9 +829,9 @@ impl AdvancedKeyEntry {
 
     pub fn type_tag(&self) -> u8 {
         match self {
-            Self::Dks { .. } => 128,
-            Self::ModTap { .. } => 129,
-            Self::Toggle { .. } => 130,
+            Self::Dks(_) => 128,
+            Self::ModTap(_) => 129,
+            Self::Toggle(_) => 130,
             Self::Socd(_) => 131,
             Self::RapidShift(_) => 132,
         }
@@ -736,9 +839,9 @@ impl AdvancedKeyEntry {
 
     pub fn key_indices(&self) -> Vec<u8> {
         match self {
-            Self::Dks { key_index, .. }
-            | Self::ModTap { key_index, .. }
-            | Self::Toggle { key_index, .. } => vec![*key_index],
+            Self::Dks(d) => vec![d.key_index],
+            Self::ModTap(m) => vec![m.key_index],
+            Self::Toggle(t) => vec![t.key_index],
             Self::Socd(s) => vec![s.key1_index, s.key2_index],
             Self::RapidShift(r) => vec![r.key1_index, r.key2_index],
         }
@@ -771,38 +874,45 @@ pub fn parse_advanced_keys(keymap: &[u8], adv_storage: &[u8]) -> Vec<AdvancedKey
         let slice = &adv_storage[off..off + full_len];
 
         match tag {
-            128 => entries.push(AdvancedKeyEntry::Dks {
-                key_index: key_idx as u8,
-                raw: slice.to_vec(),
-            }),
-            129 => entries.push(AdvancedKeyEntry::ModTap {
-                key_index: key_idx as u8,
-                raw: slice.to_vec(),
-            }),
-            130 => entries.push(AdvancedKeyEntry::Toggle {
-                key_index: key_idx as u8,
-                raw: slice.to_vec(),
-            }),
-            131 if slice.len() >= 8 && payload_len == 6 && seen_offsets.insert(off) => {
-                entries.push(AdvancedKeyEntry::Socd(SocdBinding {
-                    priority: SocdPriority::from_u8((slice[1] >> 4) & 0x0F),
-                    key1_index: slice[2],
-                    key1_code_type: slice[3],
-                    key1_hid_code: slice[4],
-                    key2_index: slice[5],
-                    key2_code_type: slice[6],
-                    key2_hid_code: slice[7],
-                }));
+            128 => {
+                if let Some(dks) = DksBinding::from_bytes(key_idx as u8, slice) {
+                    entries.push(AdvancedKeyEntry::Dks(dks));
+                }
             }
-            132 if slice.len() >= 8 && seen_offsets.insert(off) => {
-                entries.push(AdvancedKeyEntry::RapidShift(RapidShiftBinding {
-                    key1_index: slice[2],
-                    key1_code_type: slice[3],
-                    key1_hid_code: slice[4],
-                    key2_index: slice[5],
-                    key2_code_type: slice[6],
-                    key2_hid_code: slice[7],
-                }));
+            129 => {
+                if let Some(mt) = ModTapBinding::from_bytes(key_idx as u8, slice) {
+                    entries.push(AdvancedKeyEntry::ModTap(mt));
+                }
+            }
+            130 => {
+                if let Some(tgl) = ToggleBinding::from_bytes(key_idx as u8, slice) {
+                    entries.push(AdvancedKeyEntry::Toggle(tgl));
+                }
+            }
+            131 if slice.len() >= 8 && payload_len == 6 => {
+                if seen_offsets.insert(off) {
+                    entries.push(AdvancedKeyEntry::Socd(SocdBinding {
+                        priority: SocdPriority::from_u8((slice[1] >> 4) & 0x0F),
+                        key1_index: slice[2],
+                        key1_code_type: slice[3],
+                        key1_hid_code: slice[4],
+                        key2_index: slice[5],
+                        key2_code_type: slice[6],
+                        key2_hid_code: slice[7],
+                    }));
+                }
+            }
+            132 if slice.len() >= 8 => {
+                if seen_offsets.insert(off) {
+                    entries.push(AdvancedKeyEntry::RapidShift(RapidShiftBinding {
+                        key1_index: slice[2],
+                        key1_code_type: slice[3],
+                        key1_hid_code: slice[4],
+                        key2_index: slice[5],
+                        key2_code_type: slice[6],
+                        key2_hid_code: slice[7],
+                    }));
+                }
             }
             _ => {}
         }
@@ -819,10 +929,8 @@ pub fn encode_advanced_keys(
     storage_size: usize,
 ) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut keymap = current_keymap.to_vec();
-    // Restore any existing advanced key slots back to default first
     for i in (0..keymap.len()).step_by(3) {
-        if i + 2 < keymap.len() && (128..=132).contains(&keymap[i]) && i + 2 < default_keymap.len()
-        {
+        if i + 2 < keymap.len() && (128..=132).contains(&keymap[i]) && i + 2 < default_keymap.len() {
             keymap[i] = default_keymap[i];
             keymap[i + 1] = default_keymap[i + 1];
             keymap[i + 2] = default_keymap[i + 2];
@@ -857,61 +965,94 @@ pub fn encode_advanced_keys(
     Ok((keymap, storage))
 }
 
-/// Stateful decoder for live Hall-sensor travel reports arriving on Report ID `0x07`.
-#[derive(Debug, Default)]
-pub struct LiveTravelDecoder {
-    pending_key: Option<u8>,
-    pending_lo: u16,
+/// Decoded live events arriving asynchronously on Report ID `0x07` during
+/// simulation test (`0x36`) or Hall calibration (`0x37`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TelemetryEvent {
+    Travel { key_index: u8, depth_mm: f32 },
+    CalibrationAdc { key_index: u8, raw_adc: u16 },
+    CalibrationDone { key_index: u8 },
 }
 
-impl LiveTravelDecoder {
+/// Stateful decoder for live Hall-sensor travel & calibration reports on Report ID `0x07`.
+#[derive(Debug, Default)]
+pub struct TelemetryDecoder {
+    pending_travel_key: Option<u8>,
+    pending_travel_lo: u16,
+    pending_adc_key: Option<u8>,
+    pending_adc_lo: u16,
+}
+
+impl TelemetryDecoder {
     pub fn reset(&mut self) {
-        self.pending_key = None;
-        self.pending_lo = 0;
+        self.pending_travel_key = None;
+        self.pending_travel_lo = 0;
+        self.pending_adc_key = None;
+        self.pending_adc_lo = 0;
     }
 
-    /// Feeds the payload bytes (excluding the leading Report ID `0x07`) and returns
-    /// `(key_index, depth_mm)` updates.
-    pub fn feed(&mut self, data: &[u8], key_step_mm: f32) -> Vec<(u8, f32)> {
-        let mut updates = Vec::new();
-
+    /// Feeds payload bytes (excluding leading Report ID `0x07`) and returns decoded events.
+    pub fn feed(&mut self, data: &[u8], key_step_mm: f32) -> Vec<TelemetryEvent> {
+        let mut events = Vec::new();
         if data.len() > 2 {
-            // Multiple sub-frames separated by byte 0x07
             for chunk in data.split(|&b| b == REPORT_ID_TELEMETRY) {
                 if chunk.len() >= 2 {
-                    if let Some(u) = self.feed_pair(chunk[0], chunk[1], key_step_mm) {
-                        updates.push(u);
-                    }
+                    self.feed_pair(chunk[0], chunk[1], key_step_mm, &mut events);
                 }
             }
         } else if data.len() == 2 {
-            if let Some(u) = self.feed_pair(data[0], data[1], key_step_mm) {
-                updates.push(u);
-            }
+            self.feed_pair(data[0], data[1], key_step_mm, &mut events);
         }
-
-        updates
+        events
     }
 
-    fn feed_pair(&mut self, key_idx: u8, val: u8, key_step_mm: f32) -> Option<(u8, f32)> {
-        if ((val & 0x40) >> 6) == 1 {
-            if self.pending_key != Some(key_idx) {
-                self.pending_key = Some(key_idx);
-                self.pending_lo = (val & 0x3F) as u16;
-                None
+    fn feed_pair(
+        &mut self,
+        key_idx: u8,
+        val: u8,
+        key_step_mm: f32,
+        out: &mut Vec<TelemetryEvent>,
+    ) {
+        // Calibration confirmed flag (0x24 = 36)
+        if val == 36 {
+            out.push(TelemetryEvent::CalibrationDone { key_index: key_idx });
+            return;
+        }
+
+        // 14-bit raw ADC frame during calibration (bit 7 = 1)
+        if (val & 0x80) != 0 {
+            if self.pending_adc_key != Some(key_idx) {
+                self.pending_adc_key = Some(key_idx);
+                self.pending_adc_lo = (val & 0x7F) as u16;
             } else {
-                let raw = (((val & 0x3F) as u16) << 6) | self.pending_lo;
-                self.pending_key = None;
-                self.pending_lo = 0;
+                let raw_adc = (((val & 0x7F) as u16) << 7) | self.pending_adc_lo;
+                self.pending_adc_key = None;
+                self.pending_adc_lo = 0;
+                out.push(TelemetryEvent::CalibrationAdc {
+                    key_index: key_idx,
+                    raw_adc,
+                });
+            }
+            return;
+        }
+
+        // 12-bit live travel frame (bit 6 = 1)
+        if (val & 0x40) != 0 {
+            if self.pending_travel_key != Some(key_idx) {
+                self.pending_travel_key = Some(key_idx);
+                self.pending_travel_lo = (val & 0x3F) as u16;
+            } else {
+                let raw = (((val & 0x3F) as u16) << 6) | self.pending_travel_lo;
+                self.pending_travel_key = None;
+                self.pending_travel_lo = 0;
                 let mm = (raw as f32) * key_step_mm;
                 if mm <= 4.5 {
-                    Some((key_idx, mm))
-                } else {
-                    None
+                    out.push(TelemetryEvent::Travel {
+                        key_index: key_idx,
+                        depth_mm: mm,
+                    });
                 }
             }
-        } else {
-            None
         }
     }
 }
@@ -922,14 +1063,12 @@ mod tests {
 
     #[test]
     fn checksum_and_packet_framing_match_js_reference() {
-        // getDeviceMessage at addr 0, expected_len 56
         let pkt = build_packet(Command::GetDeviceMessage as u8, 0, &[], 56);
         assert_eq!(pkt[0], 0x06);
-        assert_eq!(pkt[1], 0x12); // cmd
-        assert_eq!(pkt[2], 0x00); // addr_lo
-        assert_eq!(pkt[3], 0x00); // addr_hi
-        assert_eq!(pkt[4], 56); // data_len
-                                // sum = 0x12 + 56 = 18 + 56 = 74 = 0x004A
+        assert_eq!(pkt[1], 0x12);
+        assert_eq!(pkt[2], 0x00);
+        assert_eq!(pkt[3], 0x00);
+        assert_eq!(pkt[4], 56);
         assert_eq!(pkt[5], 0x4A);
         assert_eq!(pkt[6], 0x00);
         assert_eq!(pkt[7], 0x00);
@@ -938,12 +1077,12 @@ mod tests {
     #[test]
     fn key_travel_roundtrip() {
         let cfg = KeyTravelConfig {
-            press_marker: 150,
-            release_marker: 180,
+            press_marker: 15,
+            release_marker: 18,
             rapid_trigger_en: true,
-            rt_press_marker: 20,
-            rt_release_marker: 25,
-            base_deadzone: 15,
+            rt_press_marker: 2,
+            rt_release_marker: 3,
+            base_deadzone: 1,
             switch_type: 2,
             word2_bit15: false,
             word2_bit13: false,
@@ -955,37 +1094,104 @@ mod tests {
     }
 
     #[test]
-    fn socd_encode_and_parse_roundtrip() {
-        let default_keymap = vec![0x02, 0x00, 0x04, 0x02, 0x00, 0x07, 0x02, 0x00, 0x1A];
-        let binding = AdvancedKeyEntry::Socd(SocdBinding {
-            key1_index: 0,
+    fn dks_mt_tgl_socd_roundtrip() {
+        let default_keymap = vec![
+            0x02, 0x00, 0x1A, // 0: W
+            0x02, 0x00, 0x39, // 1: Caps
+            0x02, 0x00, 0x06, // 2: C
+            0x02, 0x00, 0x04, // 3: A
+            0x02, 0x00, 0x07, // 4: D
+        ];
+
+        // DKS: press low -> hold W (0..3), press bottom -> hold LShift (1..2)
+        let dks = AdvancedKeyEntry::Dks(DksBinding {
+            key_index: 0,
+            point_low_marker: 10,
+            point_high_marker: 30,
+            rows: [
+                DksRow {
+                    action: Some(KeyAction::normal(0x1A)),
+                    segments: vec![DksSegment {
+                        start_stage: 0,
+                        end_stage: 3,
+                    }],
+                },
+                DksRow {
+                    action: Some(KeyAction::modifier(0x02)),
+                    segments: vec![DksSegment {
+                        start_stage: 1,
+                        end_stage: 2,
+                    }],
+                },
+                DksRow::default(),
+                DksRow::default(),
+            ],
+        });
+
+        // Mod Tap: Caps -> Hold LCtrl, Tap Esc (200ms)
+        let mt = AdvancedKeyEntry::ModTap(ModTapBinding {
+            key_index: 1,
+            hold_ms: 200,
+            hold_action: KeyAction::modifier(0x01),
+            tap_action: KeyAction::normal(0x29),
+        });
+
+        // Toggle: C -> toggle crouch (150ms)
+        let tgl = AdvancedKeyEntry::Toggle(ToggleBinding {
+            key_index: 2,
+            hold_ms: 150,
+            action: KeyAction::normal(0x06),
+        });
+
+        // SOCD: A + D Last Input
+        let socd = AdvancedKeyEntry::Socd(SocdBinding {
+            key1_index: 3,
             key1_code_type: 1,
             key1_hid_code: 0x04,
-            key2_index: 1,
+            key2_index: 4,
             key2_code_type: 1,
             key2_hid_code: 0x07,
             priority: SocdPriority::LastInput,
         });
-        let (km, adv) = encode_advanced_keys(
-            std::slice::from_ref(&binding),
-            &default_keymap,
-            &default_keymap,
-            64,
-        )
-        .expect("encode should succeed");
+
+        let all = vec![dks, mt, tgl, socd];
+        let (km, adv) = encode_advanced_keys(&all, &default_keymap, &default_keymap, 256)
+            .expect("encode all advanced keys");
         let parsed = parse_advanced_keys(&km, &adv);
-        assert_eq!(parsed, vec![binding]);
+        assert_eq!(parsed, all);
     }
 
     #[test]
-    fn live_travel_decoder_combines_two_6bit_frames() {
-        let mut dec = LiveTravelDecoder::default();
-        // Raw value 200 = 0b000011_001000 -> lo=0x08, hi=0x03
-        let u1 = dec.feed(&[17, 0x40 | 0x08], 0.01);
-        assert!(u1.is_empty());
-        let u2 = dec.feed(&[17, 0x40 | 0x03], 0.01);
-        assert_eq!(u2.len(), 1);
-        assert_eq!(u2[0].0, 17);
-        assert!((u2[0].1 - 2.00).abs() < 1e-4);
+    fn telemetry_decoder_handles_travel_adc_and_calibration_done() {
+        let mut dec = TelemetryDecoder::default();
+        // Travel 20 (2.0mm at 0.1mm step) -> lo=20 (0x14), hi=0
+        assert!(dec.feed(&[17, 0x40 | 0x14], 0.1).is_empty());
+        let evs = dec.feed(&[17, 0x40 | 0x00], 0.1);
+        assert_eq!(evs.len(), 1);
+        match evs[0] {
+            TelemetryEvent::Travel {
+                key_index,
+                depth_mm,
+            } => {
+                assert_eq!(key_index, 17);
+                assert!((depth_mm - 2.0).abs() < 1e-4);
+            }
+            _ => panic!("expected Travel"),
+        }
+
+        // Calibration ADC 1000 = (7 << 7) | 104
+        assert!(dec.feed(&[17, 0x80 | 104], 0.1).is_empty());
+        let evs2 = dec.feed(&[17, 0x80 | 7], 0.1);
+        assert_eq!(
+            evs2,
+            vec![TelemetryEvent::CalibrationAdc {
+                key_index: 17,
+                raw_adc: 1000
+            }]
+        );
+
+        // Calibration confirmed (0x24 = 36)
+        let evs3 = dec.feed(&[17, 36], 0.1);
+        assert_eq!(evs3, vec![TelemetryEvent::CalibrationDone { key_index: 17 }]);
     }
 }

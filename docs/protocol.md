@@ -116,17 +116,19 @@ For key index `k`, offset `off = k * 10`:
 - `off+6..off+8` (`u16` LE): Bits `12..0` = RT release sensitivity
 - `off+8..off+10` (`u16` LE): Bits `15..12` = switch type; bits `11..0` = bottom deadzone
 
-### 4.4 Live Travel Telemetry (`0x36` + Input Report ID `0x07`)
+### 4.4 Live Travel & Calibration Telemetry (`0x36` / `0x37` + Input Report ID `0x07`)
 
-When simulation mode is enabled (`0x36` with `[0x01]`), the keyboard streams Input Reports with Report ID `0x07`. Two consecutive 2-byte frames `[key_idx, val]` where `(val & 0x40) != 0` carry the 12-bit Hall sensor travel reading:
-- Frame 1: `lo = val & 0x3F`
-- Frame 2 (same `key_idx`): `raw = ((val & 0x3F) << 6) | lo`, `depth_mm = raw * key_step_marker`
+When simulation mode (`0x36`, `[0x01]`) or calibration mode (`0x37`, `[0x01]`) is enabled, the keyboard streams Input Reports with Report ID `0x07` as 2-byte pairs `[key_idx, val]` (or multiple pairs separated by `0x07`):
+- **Travel reading (`(val & 0x40) != 0`):** two consecutive frames for the same `key_idx` form a 12-bit value `raw = ((hi & 0x3F) << 6) | (lo & 0x3F)`, `depth_mm = raw * key_step_mm`.
+- **Calibration raw ADC (`(val & 0x80) != 0`):** two consecutive frames for the same `key_idx` form a 14-bit ADC value `raw = ((hi & 0x7F) << 7) | (lo & 0x7F)`.
+- **Calibration confirmed (`val == 0x24` / `36`):** firmware confirms `key_idx` has finished Hall-sensor calibration.
 
 ### 4.5 Advanced Magnetic Keys (`0x3A` / `0x3B`)
 
 Referenced from the 3-byte keymap entry as `[adv_type, offset_lo, offset_hi]`:
-- `128` (`0x80`): DKS (Dynamic Keystroke)
-- `129` (`0x81`): MT (Mod Tap) — `[129, 6, hold_ms_lo, hold_ms_hi, hold_type, hold_code, tap_type, tap_code]`
-- `130` (`0x82`): TGL (Toggle) — `[130, 4, hold_ms_lo, hold_ms_hi, key_type, key_code]`
-- `131` (`0x83`): SOCD (Snappy Tappy) — `[131, (priority << 4) | 6, key1_idx, key1_type, key1_code, key2_idx, key2_type, key2_code]`
-- `132` (`0x84`): RS (Rapid Shift) — `[132, 6, key1_idx, key1_type, key1_code, key2_idx, key2_type, key2_code]`
+- `128` (`0x80`): **DKS (Dynamic Keystroke)** — `[128, payload_len, (row1_cnt << 4) | row0_cnt, (row3_cnt << 4) | row2_cnt, ...segments(6B each), low_lo, low_hi, high_lo, high_hi]`.
+  - Each 6-byte segment is `[code_type, hid_code, start_lo, start_hi, end_lo, end_hi]`, where bit 15 of the 16-bit threshold word is `1` for downward stroke stages (`0`=press start, `1`=bottom out) and `0` for upward release stages (`2`=release start, `3`=release end).
+- `129` (`0x81`): **MT (Mod Tap)** — `[129, 6, hold_ms_lo, hold_ms_hi, hold_type, hold_code, tap_type, tap_code]`
+- `130` (`0x82`): **TGL (Toggle)** — `[130, 4, hold_ms_lo, hold_ms_hi, key_type, key_code]`
+- `131` (`0x83`): **SOCD (Snappy Tappy)** — `[131, (priority << 4) | 6, key1_idx, key1_type, key1_code, key2_idx, key2_type, key2_code]`
+- `132` (`0x84`): **RS (Rapid Shift)** — `[132, 6, key1_idx, key1_type, key1_code, key2_idx, key2_type, key2_code]`
