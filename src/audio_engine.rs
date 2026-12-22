@@ -76,7 +76,7 @@ mod win_impl {
     use windows::Win32::Media::Audio::{
         eCapture, eConsole, eRender, IAudioAutoGainControl, IAudioBass, IAudioClient,
         IAudioLoudness, IAudioMidrange, IAudioSessionControl2, IAudioSessionManager2,
-        IAudioTreble, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume,
+        IAudioTreble, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, IPart, ISimpleAudioVolume,
         MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
     };
     use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
@@ -415,34 +415,51 @@ mod win_impl {
         (rate, bits)
     }
 
-    /// Probes the USB Audio Class `IDeviceTopology` graph to see if the headset hardware exposes
-    /// Bass, Midrange, Treble, Loudness, or Auto Gain Control (AGC) units.
+    /// Probes the USB Audio Class `IDeviceTopology` graph (both endpoint and connected adapter)
+    /// to see if the headset hardware exposes Bass, Midrange, Treble, Loudness, or AGC units.
     unsafe fn probe_device_topology(dev: &IMMDevice) -> Vec<String> {
         let mut found = Vec::new();
-        let Ok(topo) = dev.Activate::<IDeviceTopology>(CLSCTX_ALL, None) else {
+        let Ok(ep_topo) = dev.Activate::<IDeviceTopology>(CLSCTX_ALL, None) else {
             return found;
         };
-        let Ok(subunits) = topo.GetSubunitCount() else {
-            return found;
-        };
-        for i in 0..subunits {
-            let Ok(sub) = topo.GetSubunit(i) else { continue };
-            if sub.Activate::<IAudioAutoGainControl>(CLSCTX_ALL, None).is_ok() {
-                found.push("Hardware AGC".to_string());
-            }
-            if sub.Activate::<IAudioLoudness>(CLSCTX_ALL, None).is_ok() {
-                found.push("Hardware Loudness".to_string());
-            }
-            if sub.Activate::<IAudioBass>(CLSCTX_ALL, None).is_ok() {
-                found.push("Hardware Bass".to_string());
-            }
-            if sub.Activate::<IAudioMidrange>(CLSCTX_ALL, None).is_ok() {
-                found.push("Hardware Midrange".to_string());
-            }
-            if sub.Activate::<IAudioTreble>(CLSCTX_ALL, None).is_ok() {
-                found.push("Hardware Treble".to_string());
+
+        let mut topologies = vec![ep_topo.clone()];
+        if let Ok(conn) = ep_topo.GetConnector(0) {
+            if let Ok(peer) = conn.GetConnectedTo() {
+                if let Ok(part) = peer.cast::<IPart>() {
+                    if let Ok(adapter_topo) = part.GetTopologyObject() {
+                        topologies.push(adapter_topo);
+                    }
+                }
             }
         }
+
+        for topo in topologies {
+            let Ok(subunits) = topo.GetSubunitCount() else {
+                continue;
+            };
+            for i in 0..subunits {
+                let Ok(sub) = topo.GetSubunit(i) else { continue };
+                let Ok(part) = sub.cast::<IPart>() else { continue };
+                if part.Activate::<IAudioAutoGainControl>(CLSCTX_ALL.0).is_ok() {
+                    found.push("Hardware AGC".to_string());
+                }
+                if part.Activate::<IAudioLoudness>(CLSCTX_ALL.0).is_ok() {
+                    found.push("Hardware Loudness".to_string());
+                }
+                if part.Activate::<IAudioBass>(CLSCTX_ALL.0).is_ok() {
+                    found.push("Hardware Bass".to_string());
+                }
+                if part.Activate::<IAudioMidrange>(CLSCTX_ALL.0).is_ok() {
+                    found.push("Hardware Midrange".to_string());
+                }
+                if part.Activate::<IAudioTreble>(CLSCTX_ALL.0).is_ok() {
+                    found.push("Hardware Treble".to_string());
+                }
+            }
+        }
+        found.sort();
+        found.dedup();
         found
     }
 
