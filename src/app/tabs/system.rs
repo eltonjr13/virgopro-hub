@@ -1,5 +1,9 @@
-use eframe::egui::{self, Color32, CornerRadius, Margin, Stroke};
+use eframe::egui::{self, RichText};
 
+use crate::app::theme::{
+    card_frame, pill_badge, section_header, ACCENT_CYAN, ACCENT_EMERALD, TEXT_MUTED, TEXT_PRIMARY,
+    TEXT_SECONDARY,
+};
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;
 use crate::profiles::AppConfig;
@@ -7,111 +11,140 @@ use crate::profiles::AppConfig;
 impl VirgoProApp {
     pub(in crate::app) fn render_system_tab(&mut self, ui: &mut egui::Ui) {
         ui.columns(2, |cols| {
-            egui::Frame::new()
-                .fill(Color32::from_rgb(18, 22, 34))
-                .stroke(Stroke::new(1.0_f32, Color32::from_rgb(38, 48, 70)))
-                .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::same(14))
-                .show(&mut cols[0], |ui| {
-                    ui.heading("Configurações do Teclado & App");
-                    ui.add_space(6.0);
+            card_frame().show(&mut cols[0], |ui| {
+                section_header(
+                    ui,
+                    "Configurações do Teclado & App",
+                    "Preferências de comportamento do firmware e da bandeja do Windows",
+                );
 
-                    let mut kb_changed = false;
-                    ui.add_enabled_ui(self.connected, |ui| {
-                        let mut win_lock = self.general.win_lock();
-                        if ui
-                            .checkbox(&mut win_lock, "Bloquear tecla Windows (Win Lock)")
-                            .changed()
-                        {
-                            self.general.set_win_lock(win_lock);
-                            kb_changed = true;
-                        }
-
-                        let mut nkro = self.general.nkro();
-                        if ui
-                            .checkbox(
-                                &mut nkro,
-                                "N-Key Rollover completo (Anti-Ghosting global)",
-                            )
-                            .changed()
-                        {
-                            self.general.set_nkro(nkro);
-                            kb_changed = true;
-                        }
-
-                        ui.add_space(6.0);
-                        let mut mins = self.general.wired_backlight_timeout_min();
-                        if ui
-                            .add(
-                                egui::Slider::new(&mut mins, 0..=120)
-                                    .text("Desligar LEDs por inatividade (min, 0=nunca)"),
-                            )
-                            .changed()
-                        {
-                            self.general.set_wired_backlight_timeout_min(mins);
-                            kb_changed = true;
-                        }
-                    });
-                    if kb_changed {
-                        let _ = self
-                            .cmd_tx
-                            .send(WorkerCmd::WriteGeneral(self.general.clone()));
+                let mut kb_changed = false;
+                ui.add_enabled_ui(self.connected, |ui| {
+                    let mut win_lock = self.general.win_lock();
+                    if ui
+                        .checkbox(&mut win_lock, "🔒 Bloquear tecla Windows (Win Lock)")
+                        .changed()
+                    {
+                        self.general.set_win_lock(win_lock);
+                        kb_changed = true;
                     }
 
-                    ui.separator();
-                    let mut min_tray = self.config.minimize_to_tray_on_close;
+                    let mut nkro = self.general.nkro();
                     if ui
                         .checkbox(
-                            &mut min_tray,
-                            "Ao fechar a janela, minimizar para a bandeja do sistema (mantém Auto-Switch rodando)",
+                            &mut nkro,
+                            "⚡ N-Key Rollover completo (Anti-Ghosting global)",
                         )
                         .changed()
                     {
-                        self.config.minimize_to_tray_on_close = min_tray;
-                        self.save_config_and_sync();
+                        self.general.set_nkro(nkro);
+                        kb_changed = true;
+                    }
+
+                    ui.add_space(6.0);
+                    let mut mins = self.general.wired_backlight_timeout_min();
+                    if ui
+                        .add(
+                            egui::Slider::new(&mut mins, 0..=120)
+                                .text("Desligar LEDs por inatividade (min, 0=nunca)"),
+                        )
+                        .changed()
+                    {
+                        self.general.set_wired_backlight_timeout_min(mins);
+                        kb_changed = true;
                     }
                 });
+                if kb_changed {
+                    let _ = self
+                        .cmd_tx
+                        .send(WorkerCmd::WriteGeneral(self.general.clone()));
+                }
 
-            egui::Frame::new()
-                .fill(Color32::from_rgb(18, 22, 34))
-                .stroke(Stroke::new(1.0_f32, Color32::from_rgb(38, 48, 70)))
-                .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::same(14))
-                .show(&mut cols[1], |ui| {
-                    ui.heading("Diagnóstico do Hardware");
-                    ui.add_space(6.0);
+                ui.separator();
+                let mut min_tray = self.config.minimize_to_tray_on_close;
+                if ui
+                    .checkbox(
+                        &mut min_tray,
+                        "📥 Ao fechar a janela, minimizar para a bandeja (mantém Auto-Switch ativo)",
+                    )
+                    .changed()
+                {
+                    self.config.minimize_to_tray_on_close = min_tray;
+                    self.save_config_and_sync();
+                }
+            });
 
-                    let d = &self.device_info;
-                    egui::Grid::new("diag_grid").striped(true).show(ui, |ui| {
-                        ui.label("Modelo:");
-                        ui.label("Pichau Virgo Pro Magnetic (VID 0x28E9 / PID 0x31CB)");
-                        ui.end_row();
-                        ui.label("Interface HID:");
-                        ui.label(&self.interface_label);
-                        ui.end_row();
-                        ui.label("Firmware:");
-                        ui.label(&d.firmware_version);
-                        ui.end_row();
-                        ui.label("Teclas / Matriz:");
-                        ui.label(format!(
-                            "{} teclas ({} bytes travel, {} bytes keymap)",
-                            d.key_size, d.key_travel_size, d.key_rect_size
-                        ));
-                        ui.end_row();
-                        ui.label("Precisão Hall:");
-                        ui.label(format!(
-                            "{:.3} mm (curso máx {:.2} mm, atuação {:.2}–{:.2} mm)",
-                            d.key_step_mm,
-                            d.max_travel_mm(),
-                            d.pr_min_mm(),
-                            d.pr_max_mm()
-                        ));
-                        ui.end_row();
-                        ui.label("Arquivo de Config:");
-                        ui.label(AppConfig::config_path().display().to_string());
-                        ui.end_row();
+            card_frame().show(&mut cols[1], |ui| {
+                ui.horizontal(|ui| {
+                    section_header(
+                        ui,
+                        "Diagnóstico do Hardware",
+                        "Telemetria lida diretamente da interface HID do Pichau Virgo Pro",
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                        if self.connected {
+                            pill_badge(ui, "ONLINE", ACCENT_EMERALD);
+                        }
                     });
                 });
+
+                let d = &self.device_info;
+                egui::Grid::new("diag_grid")
+                    .striped(true)
+                    .spacing([12.0, 6.0])
+                    .show(ui, |ui| {
+                        ui.label(RichText::new("Modelo").color(TEXT_MUTED));
+                        ui.label(
+                            RichText::new("Pichau Virgo Pro Magnetic (0x28E9 / 0x31CB)")
+                                .color(TEXT_PRIMARY)
+                                .strong(),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("Interface HID").color(TEXT_MUTED));
+                        ui.label(RichText::new(&self.interface_label).monospace().color(ACCENT_CYAN));
+                        ui.end_row();
+
+                        ui.label(RichText::new("Firmware").color(TEXT_MUTED));
+                        ui.label(RichText::new(format!("v{}", d.firmware_version)).monospace());
+                        ui.end_row();
+
+                        ui.label(RichText::new("Matriz & Memória").color(TEXT_MUTED));
+                        ui.label(
+                            RichText::new(format!(
+                                "{} teclas · {} B travel · {} B keymap · {} B adv",
+                                d.key_size,
+                                d.key_travel_size,
+                                d.key_rect_size,
+                                d.advanced_key_storage_size
+                            ))
+                            .color(TEXT_SECONDARY),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("Sensor Hall").color(TEXT_MUTED));
+                        ui.label(
+                            RichText::new(format!(
+                                "Passo {:.2} mm · máx {:.2} mm · atuação {:.2}–{:.2} mm",
+                                d.key_step_mm,
+                                d.max_travel_mm(),
+                                d.pr_min_mm(),
+                                d.pr_max_mm()
+                            ))
+                            .color(TEXT_SECONDARY),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("Config Local").color(TEXT_MUTED));
+                        ui.label(
+                            RichText::new(AppConfig::config_path().display().to_string())
+                                .size(11.0)
+                                .monospace()
+                                .color(TEXT_MUTED),
+                        );
+                        ui.end_row();
+                    });
+            });
         });
     }
 }

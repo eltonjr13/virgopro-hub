@@ -1,5 +1,7 @@
 mod keyboard;
+mod switch_viz;
 mod tabs;
+mod theme;
 mod worker;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -7,7 +9,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, Margin, RichText, Stroke, Vec2};
+use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::input_lab::InputLabState;
 use crate::layout::VIRGOPRO_KEYS;
@@ -18,6 +20,11 @@ use crate::protocol::{
 use crate::tray::{SystemTrayController, TrayAction};
 use crate::window_monitor::ActiveWindowApp;
 
+use theme::{
+    apply_flagship_theme, pill_badge, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE,
+    ACCENT_VIOLET, BG_DEEP, BG_SIDEBAR, BG_SURFACE, BG_SURFACE_ALT, BORDER_SUBTLE, TEXT_MUTED,
+    TEXT_PRIMARY, TEXT_SECONDARY,
+};
 use worker::{run_worker_thread, WorkerCmd, WorkerEvent};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +35,13 @@ pub(in crate::app) enum ActiveTab {
     Lighting,
     Profiles,
     System,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::app) enum KeyboardViewMode {
+    Actuation,
+    Heatmap,
+    RgbPreview,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,13 +139,17 @@ pub struct VirgoProApp {
 
     // UI state
     pub(in crate::app) active_tab: ActiveTab,
+    pub(in crate::app) kb_view_mode: KeyboardViewMode,
     pub(in crate::app) selected_keys: HashSet<u8>,
+    pub(in crate::app) drag_select_start: Option<Pos2>,
+    pub(in crate::app) drag_select_current: Option<Pos2>,
     pub(in crate::app) live_test_active: bool,
     pub(in crate::app) calibration_active: bool,
     pub(in crate::app) live_depths: HashMap<u8, f32>,
     pub(in crate::app) live_adc: HashMap<u8, u16>,
     pub(in crate::app) calibrated_keys: HashSet<u8>,
     pub(in crate::app) recent_pressed: VecDeque<(u8, f32)>,
+    pub(in crate::app) preview_depth_mm: f32,
 
     // Input Lab & Counter-Strafe Trainer
     pub(in crate::app) input_lab: InputLabState,
@@ -182,7 +200,7 @@ pub struct VirgoProApp {
 
 impl VirgoProApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        apply_custom_theme(&cc.egui_ctx);
+        apply_flagship_theme(&cc.egui_ctx);
 
         let config = AppConfig::load();
         let tray = SystemTrayController::new(
@@ -229,13 +247,17 @@ impl VirgoProApp {
             keymap: Vec::new(),
             advanced_keys: Vec::new(),
             active_tab: ActiveTab::Magnetic,
+            kb_view_mode: KeyboardViewMode::Actuation,
             selected_keys: selected,
+            drag_select_start: None,
+            drag_select_current: None,
             live_test_active: false,
             calibration_active: false,
             live_depths: HashMap::new(),
             live_adc: HashMap::new(),
             calibrated_keys: HashSet::new(),
             recent_pressed: VecDeque::new(),
+            preview_depth_mm: 0.0,
             input_lab: InputLabState::default(),
             lab_auto_follow_key: true,
             edit_actuation_mm: 2.0,
@@ -253,18 +275,18 @@ impl VirgoProApp {
             dks_target_key: 17, // W
             dks_low_mm: 1.0,
             dks_high_mm: 3.0,
-            dks_row_keys: [Some(17), Some(45), None, None], // W + LShift
+            dks_row_keys: [Some(17), Some(45), None, None],
             dks_row_presets: [
                 DksRowPreset::HoldFull,
                 DksRowPreset::HoldBottom,
                 DksRowPreset::Off,
                 DksRowPreset::Off,
             ],
-            mt_target_key: 30, // CapsLock
-            mt_hold_key: 60,   // LCtrl
-            mt_tap_key: 0,     // Esc
+            mt_target_key: 30,
+            mt_hold_key: 60,
+            mt_tap_key: 0,
             mt_hold_ms: 200,
-            tgl_target_key: 45, // LShift
+            tgl_target_key: 45,
             tgl_action_key: 45,
             tgl_hold_ms: 180,
             config,
@@ -502,10 +524,7 @@ impl VirgoProApp {
                 } => {
                     self.connected = true;
                     self.interface_label = interface_label;
-                    self.connection_status = format!(
-                        "VIRGOPRO conectado — FW v{} | {} teclas | passo {:.2} mm",
-                        info.firmware_version, info.key_size, info.key_step_mm
-                    );
+                    self.connection_status = format!("FW v{} · {} teclas", info.firmware_version, info.key_size);
                     self.dks_low_mm = info.pr_min_mm().max(0.5);
                     self.dks_high_mm = (info.pr_max_mm() - 0.3).max(self.dks_low_mm + 0.5);
                     self.input_lab.trigger_threshold_mm = info.pr_min_mm().max(0.5);
@@ -660,88 +679,218 @@ impl VirgoProApp {
         }
     }
 
-    fn render_top_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        egui::Frame::new()
-            .fill(Color32::from_rgb(16, 20, 30))
-            .stroke(Stroke::new(1.0_f32, Color32::from_rgb(35, 44, 64)))
-            .inner_margin(Margin::symmetric(14, 10))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("⚡ VIRGOPRO HUB")
-                            .size(18.0)
-                            .strong()
-                            .color(Color32::from_rgb(56, 217, 245)),
-                    );
-                    ui.separator();
+    fn render_sidebar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        // Brand emblem header
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let (icon_rect, _) = ui.allocate_exact_size(Vec2::new(34.0, 34.0), Sense::hover());
+            let p = ui.painter_at(icon_rect);
+            p.rect(
+                icon_rect,
+                CornerRadius::same(9),
+                Color32::from_rgb(16, 38, 52),
+                Stroke::new(1.4_f32, ACCENT_CYAN),
+                egui::StrokeKind::Inside,
+            );
+            // Stylized Hall switch glyph inside brand badge
+            p.rect_filled(
+                Rect::from_center_size(icon_rect.center() - Vec2::new(0.0, 4.0), Vec2::new(16.0, 7.0)),
+                CornerRadius::same(2),
+                ACCENT_CYAN,
+            );
+            p.rect_filled(
+                Rect::from_center_size(icon_rect.center() + Vec2::new(0.0, 5.0), Vec2::new(10.0, 6.0)),
+                CornerRadius::same(2),
+                ACCENT_VIOLET,
+            );
 
-                    let status_color = if self.connected {
-                        Color32::from_rgb(34, 197, 94)
-                    } else {
-                        Color32::from_rgb(245, 158, 11)
-                    };
-                    let dot = if self.connected { "●" } else { "○" };
-                    ui.label(
-                        RichText::new(format!("{} {}", dot, self.connection_status))
-                            .color(status_color)
-                            .size(13.0),
-                    );
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.label(
+                    RichText::new("VIRGOPRO HUB")
+                        .size(15.0)
+                        .strong()
+                        .color(TEXT_PRIMARY),
+                );
+                ui.label(
+                    RichText::new("HALL EFFECT SUITE")
+                        .size(9.5)
+                        .monospace()
+                        .color(ACCENT_CYAN),
+                );
+            });
+        });
 
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("📥 Bandeja").clicked() {
+        ui.add_space(16.0);
+        ui.label(
+            RichText::new("NAVEGAÇÃO")
+                .size(10.0)
+                .strong()
+                .color(TEXT_MUTED),
+        );
+        ui.add_space(4.0);
+
+        let nav_items = [
+            (ActiveTab::Magnetic, "⚡", "Switches", "Atuação & Rapid Trigger"),
+            (ActiveTab::AdvancedKeys, "🎯", "Avançado", "DKS · MT · TGL · SOCD"),
+            (ActiveTab::InputLab, "📊", "Input Lab", "Curva Hall & Strafe"),
+            (ActiveTab::Lighting, "🌈", "Iluminação", "19 Modos & Por Tecla"),
+            (ActiveTab::Profiles, "🔄", "Perfis", "Auto-Switch por Jogo"),
+            (ActiveTab::System, "⚙️", "Sistema", "Hardware & Diagnóstico"),
+        ];
+
+        for (tab, icon, title, subtitle) in nav_items {
+            let selected = self.active_tab == tab;
+            let desired = Vec2::new(ui.available_width(), 48.0);
+            let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+            let painter = ui.painter_at(rect);
+
+            let bg = if selected {
+                Color32::from_rgba_unmultiplied(34, 211, 238, 22)
+            } else if resp.hovered() {
+                BG_SURFACE_ALT
+            } else {
+                Color32::TRANSPARENT
+            };
+            let border = if selected {
+                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(34, 211, 238, 95))
+            } else {
+                Stroke::NONE
+            };
+
+            painter.rect(rect, CornerRadius::same(10), bg, border, egui::StrokeKind::Inside);
+
+            if selected {
+                let pill = Rect::from_min_max(
+                    Pos2::new(rect.min.x + 2.0, rect.min.y + 10.0),
+                    Pos2::new(rect.min.x + 5.5, rect.max.y - 10.0),
+                );
+                painter.rect_filled(pill, CornerRadius::same(2), ACCENT_CYAN);
+            }
+
+            painter.text(
+                Pos2::new(rect.min.x + 18.0, rect.center().y),
+                egui::Align2::CENTER_CENTER,
+                icon,
+                egui::FontId::proportional(16.0),
+                if selected { ACCENT_CYAN } else { TEXT_SECONDARY },
+            );
+            painter.text(
+                Pos2::new(rect.min.x + 36.0, rect.min.y + 16.0),
+                egui::Align2::LEFT_CENTER,
+                title,
+                egui::FontId::proportional(13.5),
+                if selected { TEXT_PRIMARY } else { TEXT_SECONDARY },
+            );
+            painter.text(
+                Pos2::new(rect.min.x + 36.0, rect.min.y + 33.0),
+                egui::Align2::LEFT_CENTER,
+                subtitle,
+                egui::FontId::proportional(10.5),
+                TEXT_MUTED,
+            );
+
+            if resp.clicked() {
+                self.active_tab = tab;
+            }
+            ui.add_space(3.0);
+        }
+
+        // Bottom hardware card pinned at bottom of sidebar
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+            ui.add_space(4.0);
+            egui::Frame::new()
+                .fill(BG_SURFACE)
+                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                .corner_radius(CornerRadius::same(12))
+                .inner_margin(Margin::same(12))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let dot_col = if self.connected { ACCENT_EMERALD } else { ACCENT_AMBER };
+                        ui.label(
+                            RichText::new(if self.connected { "● CONECTADO" } else { "○ OFFLINE" })
+                                .size(10.5)
+                                .strong()
+                                .color(dot_col),
+                        );
+                    });
+                    ui.label(
+                        RichText::new(&self.connection_status)
+                            .size(11.0)
+                            .color(TEXT_SECONDARY),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if !self.connected {
+                            if ui.small_button("🔌 Reconectar").clicked() {
+                                let _ = self.cmd_tx.send(WorkerCmd::Connect);
+                            }
+                        } else if ui.small_button("↻ Sincronizar").clicked() {
+                            let _ = self.cmd_tx.send(WorkerCmd::RefreshAll);
+                        }
+                        if ui.small_button("📥 Bandeja").clicked() {
                             self.window_visible = false;
                             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
                         }
-
-                        if !self.connected {
-                            if ui.button("🔌 Reconectar").clicked() {
-                                let _ = self.cmd_tx.send(WorkerCmd::Connect);
-                            }
-                        } else if ui.button("↻ Ler Teclado").clicked() {
-                            let _ = self.cmd_tx.send(WorkerCmd::RefreshAll);
-                        }
-
-                        ui.separator();
-
-                        let mut auto_en = self.config.auto_switch_enabled;
-                        if ui
-                            .checkbox(&mut auto_en, "Auto-Switch")
-                            .on_hover_text(
-                                "Troca automaticamente de perfil ao focar jogos/apps configurados",
-                            )
-                            .changed()
-                        {
-                            self.config.auto_switch_enabled = auto_en;
-                            self.save_config_and_sync();
-                        }
-
-                        if !self.config.profiles.is_empty() {
-                            let current_name = self
-                                .config
-                                .active_profile_id
-                                .as_deref()
-                                .and_then(|id| self.config.find_profile(id))
-                                .map(|p| p.name.clone())
-                                .unwrap_or_else(|| "Selecionar perfil".to_string());
-                            let mut chosen: Option<String> = None;
-                            egui::ComboBox::from_id_salt("topbar_profile_combo")
-                                .selected_text(format!("Perfil: {}", current_name))
-                                .show_ui(ui, |ui| {
-                                    for p in &self.config.profiles {
-                                        let selected =
-                                            self.config.active_profile_id.as_deref() == Some(&p.id);
-                                        if ui.selectable_label(selected, &p.name).clicked() {
-                                            chosen = Some(p.id.clone());
-                                        }
-                                    }
-                                });
-                            if let Some(id) = chosen {
-                                self.apply_profile_by_id(&id);
-                            }
-                        }
                     });
                 });
+        });
+    }
+
+    fn render_workspace_header(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            let (title, badge_txt, badge_col) = match self.active_tab {
+                ActiveTab::Magnetic => ("Switches Magnéticos", "HALL 0.1mm", ACCENT_CYAN),
+                ActiveTab::AdvancedKeys => ("Teclas Avançadas", "DKS · MT · TGL · SOCD", ACCENT_VIOLET),
+                ActiveTab::InputLab => ("Input Lab & Telemetria", "TEMPO REAL", ACCENT_EMERALD),
+                ActiveTab::Lighting => ("Iluminação RGB", "19 MODOS + CUSTOM", ACCENT_ROSE),
+                ActiveTab::Profiles => ("Perfis & Auto-Switch", "DAEMON ATIVO", ACCENT_CYAN),
+                ActiveTab::System => ("Sistema & Hardware", "DIAGNÓSTICO", TEXT_SECONDARY),
+            };
+
+            ui.label(RichText::new(title).size(20.0).strong().color(TEXT_PRIMARY));
+            pill_badge(ui, badge_txt, badge_col);
+
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                // Quick Auto-Switch toggle
+                let mut auto_en = self.config.auto_switch_enabled;
+                if ui
+                    .checkbox(&mut auto_en, "Auto-Switch")
+                    .on_hover_text("Troca automática de perfil ao focar jogos/apps")
+                    .changed()
+                {
+                    self.config.auto_switch_enabled = auto_en;
+                    self.save_config_and_sync();
+                }
+
+                // Active profile quick selector
+                if !self.config.profiles.is_empty() {
+                    let current_name = self
+                        .config
+                        .active_profile_id
+                        .as_deref()
+                        .and_then(|id| self.config.find_profile(id))
+                        .map(|p| p.name.clone())
+                        .unwrap_or_else(|| "Selecionar".to_string());
+                    let mut chosen: Option<String> = None;
+                    egui::ComboBox::from_id_salt("header_profile_combo")
+                        .selected_text(format!("Perfil: {}", current_name))
+                        .show_ui(ui, |ui| {
+                            for p in &self.config.profiles {
+                                let selected =
+                                    self.config.active_profile_id.as_deref() == Some(&p.id);
+                                if ui.selectable_label(selected, &p.name).clicked() {
+                                    chosen = Some(p.id.clone());
+                                }
+                            }
+                        });
+                    if let Some(id) = chosen {
+                        self.apply_profile_by_id(&id);
+                    }
+                }
             });
+        });
     }
 }
 
@@ -766,78 +915,68 @@ impl eframe::App for VirgoProApp {
             return;
         }
 
-        egui::TopBottomPanel::top("top_bar")
-            .frame(egui::Frame::NONE)
+        // Left navigation sidebar
+        egui::SidePanel::left("nav_sidebar")
+            .resizable(false)
+            .exact_width(218.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(BG_SIDEBAR)
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .inner_margin(Margin::same(14)),
+            )
             .show(ctx, |ui| {
-                self.render_top_bar(ui, ctx);
+                self.render_sidebar(ui, ctx);
             });
 
+        // Subtle bottom status / toast bar
         egui::TopBottomPanel::bottom("status_bar")
             .frame(
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(13, 16, 24))
-                    .inner_margin(Margin::symmetric(14, 6)),
+                    .fill(BG_SIDEBAR)
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .inner_margin(Margin::symmetric(16, 6)),
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if let Some((ok, ref msg, when)) = self.toast {
                         if when.elapsed() < Duration::from_secs(6) {
-                            let color = if ok {
-                                Color32::from_rgb(74, 222, 128)
-                            } else {
-                                Color32::from_rgb(248, 113, 113)
-                            };
-                            ui.colored_label(color, msg);
+                            let col = if ok { ACCENT_EMERALD } else { ACCENT_ROSE };
+                            ui.label(RichText::new(msg).size(12.0).color(col));
                         }
+                    } else {
+                        ui.label(
+                            RichText::new("Dica: clique e arraste sobre o teclado para selecionar várias teclas ao mesmo tempo.")
+                                .size(11.5)
+                                .color(TEXT_MUTED),
+                        );
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if let Some(ref fg) = self.current_foreground_app {
                             ui.label(
                                 RichText::new(format!("Foco: {}", fg.exe_name))
-                                    .weak()
-                                    .size(11.5),
+                                    .size(11.5)
+                                    .monospace()
+                                    .color(TEXT_MUTED),
                             );
                         }
                     });
                 });
             });
 
+        // Main workspace
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(11, 14, 22))
-                    .inner_margin(Margin::same(14)),
+                    .fill(BG_DEEP)
+                    .inner_margin(Margin::same(16)),
             )
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    self.render_keyboard_canvas(ui);
+                    self.render_workspace_header(ui);
                     ui.add_space(12.0);
-
-                    ui.horizontal_wrapped(|ui| {
-                        let tabs = [
-                            (ActiveTab::Magnetic, "⚡ Switches Magnéticos"),
-                            (ActiveTab::AdvancedKeys, "🎯 Teclas Avançadas (DKS/MT/TGL/SOCD)"),
-                            (ActiveTab::InputLab, "📊 Input Lab"),
-                            (ActiveTab::Lighting, "🌈 Iluminação RGB"),
-                            (ActiveTab::Profiles, "🔄 Perfis & Auto-Switch"),
-                            (ActiveTab::System, "⚙️ Sistema"),
-                        ];
-                        for (tab, label) in tabs {
-                            let selected = self.active_tab == tab;
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new(label).size(13.5))
-                                        .selected(selected)
-                                        .min_size(Vec2::new(110.0, 32.0)),
-                                )
-                                .clicked()
-                            {
-                                self.active_tab = tab;
-                            }
-                        }
-                    });
-
-                    ui.add_space(10.0);
+                    self.render_keyboard_canvas(ui);
+                    ui.add_space(14.0);
 
                     match self.active_tab {
                         ActiveTab::Magnetic => self.render_magnetic_tab(ui),
@@ -850,16 +989,4 @@ impl eframe::App for VirgoProApp {
                 });
             });
     }
-}
-
-fn apply_custom_theme(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
-    visuals.window_fill = Color32::from_rgb(11, 14, 22);
-    visuals.panel_fill = Color32::from_rgb(11, 14, 22);
-    visuals.selection.bg_fill = Color32::from_rgb(30, 80, 110);
-    visuals.selection.stroke = Stroke::new(1.0_f32, Color32::from_rgb(56, 217, 245));
-    visuals.widgets.active.bg_fill = Color32::from_rgb(42, 130, 165);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(35, 45, 66);
-    visuals.widgets.inactive.bg_fill = Color32::from_rgb(24, 30, 44);
-    ctx.set_visuals(visuals);
 }
