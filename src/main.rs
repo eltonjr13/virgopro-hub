@@ -1,16 +1,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod audio_engine;
 mod hid_driver;
 mod input_lab;
 mod layout;
+mod mouse_driver;
+mod mouse_protocol;
 mod profiles;
 mod protocol;
 mod tray;
 mod window_monitor;
 
 use app::VirgoProApp;
+use audio_engine::WindowsAudioEngine;
 use hid_driver::VirgoProDevice;
+use mouse_driver::AjazzMouseDevice;
 use protocol::KeyTravelConfig;
 
 fn main() {
@@ -126,7 +131,111 @@ fn run_probe() {
             }
         }
         Err(e) => {
-            eprintln!("\nFalha ao conectar: {}", e);
+            eprintln!("\nFalha ao conectar no teclado: {}", e);
         }
+    }
+
+    println!("\n=== AJAZZ AJ139 V2 MC — Read-Only HID Probe ===");
+    match AjazzMouseDevice::connect() {
+        Ok(mouse) => {
+            println!("Mouse conectado: {:#?}", mouse.info);
+            match mouse.read_battery() {
+                Ok(bat) => println!(
+                    "Bateria: {}% (carregando={})",
+                    bat.percent, bat.charging
+                ),
+                Err(e) => println!("Erro lendo bateria: {}", e),
+            }
+            match mouse.read_config() {
+                Ok(cfg) => {
+                    println!(
+                        "Config: polling={}, stages={}, active_stage={} ({} DPI), LOD={}mm, debounce={}ms, sleep={}min, wake={}, reverse_scroll={}",
+                        cfg.polling_rate().label(),
+                        cfg.dpi_count(),
+                        cfg.active_dpi_index() + 1,
+                        cfg.active_dpi(),
+                        cfg.lod_mm(),
+                        cfg.debounce_ms(),
+                        cfg.sleep_minutes(),
+                        if cfg.move_to_wake() { "Movimento" } else { "Clique" },
+                        cfg.reverse_scroll()
+                    );
+                    println!(
+                        "Sensor flags (raw[50]=0x{:02X}): Ripple={}, AngleSnap={}, MotionSync={}",
+                        cfg.raw[50],
+                        cfg.ripple_control(),
+                        cfg.angle_snapping(),
+                        cfg.motion_sync()
+                    );
+                    let dpis: Vec<u16> = (0..6).map(|i| cfg.dpi(i)).collect();
+                    println!("DPI stages: {:?}", dpis);
+                }
+                Err(e) => println!("Erro lendo config do mouse: {}", e),
+            }
+            match mouse.read_buttons() {
+                Ok(btns) => {
+                    println!("Botões mapeados:");
+                    for (i, b) in btns.iter().enumerate() {
+                        println!(
+                            "  [{}] {}: {} ({:02X} {:02X} {:02X} {:02X})",
+                            i + 1,
+                            mouse_protocol::MOUSE_BUTTON_NAMES[i],
+                            b.preset_label(),
+                            b.kind,
+                            b.code1,
+                            b.code2,
+                            b.code3
+                        );
+                    }
+                }
+                Err(e) => println!("Erro lendo botões do mouse: {}", e),
+            }
+        }
+        Err(e) => println!("Falha ao conectar no mouse: {}", e),
+    }
+
+    println!("\n=== Windows Core Audio / WASAPI — L80 & Dispositivos ===");
+    match WindowsAudioEngine::new() {
+        Ok(audio) => {
+            let snap = audio.snapshot(true);
+            println!("Saídas (Render): {}", snap.render_endpoints.len());
+            for ep in &snap.render_endpoints {
+                println!(
+                    "  {} [{}] vol={:.0}% (L={:.0}% R={:.0}%) mute={} {}Hz/{}bit peak={:.2} hw={:?}",
+                    ep.name,
+                    if ep.is_l80 { "L80" } else if ep.is_default { "PADRÃO" } else { "ATIVO" },
+                    ep.volume_percent,
+                    ep.left_percent,
+                    ep.right_percent,
+                    ep.muted,
+                    ep.sample_rate_hz,
+                    ep.bits_per_sample,
+                    ep.peak_level,
+                    ep.hardware_controls
+                );
+            }
+            println!("Entradas (Capture): {}", snap.capture_endpoints.len());
+            for ep in &snap.capture_endpoints {
+                println!(
+                    "  {} [{}] vol={:.0}% mute={} {}Hz/{}bit peak={:.2} hw={:?}",
+                    ep.name,
+                    if ep.is_l80 { "L80" } else if ep.is_default { "PADRÃO" } else { "ATIVO" },
+                    ep.volume_percent,
+                    ep.muted,
+                    ep.sample_rate_hz,
+                    ep.bits_per_sample,
+                    ep.peak_level,
+                    ep.hardware_controls
+                );
+            }
+            println!("Sessões de áudio ativas: {}", snap.active_sessions.len());
+            for s in &snap.active_sessions {
+                println!(
+                    "  {} (PID {}) vol={:.0}% mute={} peak={:.2}",
+                    s.name, s.pid, s.volume_percent, s.muted, s.peak_level
+                );
+            }
+        }
+        Err(e) => println!("Erro ao inicializar WindowsAudioEngine: {}", e),
     }
 }
