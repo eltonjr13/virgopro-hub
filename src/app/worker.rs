@@ -6,7 +6,7 @@ use eframe::egui;
 
 use crate::hid_driver::VirgoProDevice;
 use crate::profiles::{normalize_exe_name, AppConfig, KeyboardProfile};
-use crate::protocol::{DeviceInfo, GeneralSettings, LiveTravelDecoder};
+use crate::protocol::{DeviceInfo, GeneralSettings, TelemetryDecoder, TelemetryEvent};
 use crate::window_monitor::{get_foreground_app, ActiveWindowApp};
 
 #[derive(Debug, Clone)]
@@ -37,7 +37,7 @@ pub(in crate::app) enum WorkerEvent {
         advanced_keys: Vec<u8>,
     },
     Disconnected(String),
-    LiveTravelBatch(Vec<(u8, f32)>),
+    TelemetryBatch(Vec<TelemetryEvent>),
     ActiveAppChanged(ActiveWindowApp),
     AutoSwitched {
         profile_id: String,
@@ -64,13 +64,13 @@ pub(in crate::app) fn run_worker_thread(
 ) {
     let mut device: Option<VirgoProDevice> = None;
     let mut live_test_on = false;
-    let mut live_decoder = LiveTravelDecoder::default();
+    let mut calibration_on = false;
+    let mut telemetry_decoder = TelemetryDecoder::default();
     let mut last_window_check = Instant::now() - Duration::from_secs(5);
     let mut last_fg_exe: Option<String> = None;
     let mut last_applied_profile_id: Option<String> = config.active_profile_id.clone();
 
     loop {
-        // 1. Drain commands
         let mut should_exit = false;
         while let Ok(cmd) = cmd_rx.try_recv() {
             match cmd {
@@ -78,6 +78,9 @@ pub(in crate::app) fn run_worker_thread(
                     if let Some(ref dev) = device {
                         if live_test_on {
                             let _ = dev.set_live_test(false);
+                        }
+                        if calibration_on {
+                            let _ = dev.set_calibration_mode(false);
                         }
                     }
                     should_exit = true;
@@ -180,7 +183,7 @@ pub(in crate::app) fn run_worker_thread(
                             Ok(()) => {
                                 let _ = evt_tx.send(WorkerEvent::Toast {
                                     ok: true,
-                                    msg: "Teclas avançadas (SOCD/RS) gravadas no teclado!"
+                                    msg: "Teclas avançadas (DKS/MT/TGL/SOCD/RS) gravadas no teclado!"
                                         .to_string(),
                                 });
                             }
@@ -216,16 +219,16 @@ pub(in crate::app) fn run_worker_thread(
                 }
                 WorkerCmd::SetLiveTest(en) => {
                     if let Some(ref dev) = device {
-                        live_decoder.reset();
+                        telemetry_decoder.reset();
                         match dev.set_live_test(en) {
                             Ok(()) => {
                                 live_test_on = en;
                                 let _ = evt_tx.send(WorkerEvent::Toast {
                                     ok: true,
                                     msg: if en {
-                                        "Monitor de curso Hall ao vivo ativado.".to_string()
+                                        "Captura de telemetria Hall ao vivo ativada.".to_string()
                                     } else {
-                                        "Monitor ao vivo encerrado.".to_string()
+                                        "Captura ao vivo encerrada.".to_string()
                                     },
                                 });
                             }
@@ -233,7 +236,7 @@ pub(in crate::app) fn run_worker_thread(
                                 live_test_on = false;
                                 let _ = evt_tx.send(WorkerEvent::Toast {
                                     ok: false,
-                                    msg: format!("Erro no monitor ao vivo: {}", e),
+                                    msg: format!("Erro na captura ao vivo: {}", e),
                                 });
                             }
                         }
@@ -242,18 +245,22 @@ pub(in crate::app) fn run_worker_thread(
                 }
                 WorkerCmd::SetCalibration(en) => {
                     if let Some(ref dev) = device {
+                        telemetry_decoder.reset();
                         match dev.set_calibration_mode(en) {
                             Ok(()) => {
+                                calibration_on = en;
                                 let _ = evt_tx.send(WorkerEvent::Toast {
                                     ok: true,
                                     msg: if en {
-                                        "Calibração Hall iniciada!".to_string()
+                                        "Calibração guiada iniciada! Pressione cada tecla até o fundo."
+                                            .to_string()
                                     } else {
                                         "Calibração Hall finalizada!".to_string()
                                     },
                                 });
                             }
                             Err(e) => {
+                                calibration_on = false;
                                 let _ = evt_tx.send(WorkerEvent::Toast {
                                     ok: false,
                                     msg: format!("Erro na calibração: {}", e),
@@ -269,27 +276,27 @@ pub(in crate::app) fn run_worker_thread(
             break;
         }
 
-        // 2. Poll live Hall travel telemetry if active
-        if live_test_on {
+        // Poll live Hall travel & calibration reports on Report ID 0x07
+        if live_test_on || calibration_on {
             if let Some(ref dev) = device {
                 let mut batch = Vec::new();
-                for _ in 0..8 {
+                for _ in 0..10 {
                     match dev.poll_telemetry(5) {
                         Ok(Some(raw)) => {
-                            batch.extend(live_decoder.feed(&raw, dev.device_info.key_step_mm));
+                            batch.extend(telemetry_decoder.feed(&raw, dev.device_info.key_step_mm));
                         }
                         Ok(None) => break,
                         Err(_) => break,
                     }
                 }
                 if !batch.is_empty() {
-                    let _ = evt_tx.send(WorkerEvent::LiveTravelBatch(batch));
+                    let _ = evt_tx.send(WorkerEvent::TelemetryBatch(batch));
                     ctx.request_repaint();
                 }
             }
         }
 
-        // 3. Poll foreground window for Auto-Switch every 400ms
+        // Poll foreground window for Auto-Switch every 400ms
         if last_window_check.elapsed() >= Duration::from_millis(400) {
             last_window_check = Instant::now();
             if let Some(fg) = get_foreground_app() {
@@ -299,7 +306,6 @@ pub(in crate::app) fn run_worker_thread(
                     let _ = evt_tx.send(WorkerEvent::ActiveAppChanged(fg.clone()));
                     ctx.request_repaint();
 
-                    // Ignore our own configurator window so editing doesn't trigger fallback switch
                     if norm != "virgopro-hub.exe" {
                         if let Some(target_prof_id) = config.resolve_profile_for_exe(&fg.exe_name) {
                             if last_applied_profile_id.as_deref() != Some(target_prof_id) {
@@ -328,7 +334,7 @@ pub(in crate::app) fn run_worker_thread(
             }
         }
 
-        if !live_test_on {
+        if !live_test_on && !calibration_on {
             thread::sleep(Duration::from_millis(30));
         }
     }

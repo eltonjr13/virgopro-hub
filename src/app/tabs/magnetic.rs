@@ -109,6 +109,15 @@ impl VirgoProApp {
                                     &[17, 31, 32, 33],
                                 );
                             }
+                            if ui.button("🛡 Protection Mode (Esc/Tab/Win 3.0 mm)").clicked() {
+                                self.apply_travel_preset(
+                                    pr_max.min(3.0),
+                                    false,
+                                    fast_min.max(0.10),
+                                    0.0,
+                                    &[0, 15, 30, 61],
+                                );
+                            }
                             if ui.button("⌨️ Digitação Geral (2.00 mm)").clicked() {
                                 let all: Vec<u8> = VIRGOPRO_KEYS.iter().map(|k| k.index).collect();
                                 self.apply_travel_preset(
@@ -135,17 +144,16 @@ impl VirgoProApp {
                     });
                 });
 
-            // Right column: Precision mode + Live Telemetry + Calibration
+            // Right column: Precision mode + Live Telemetry + Visual Calibration
             egui::Frame::new()
                 .fill(Color32::from_rgb(18, 22, 34))
                 .stroke(Stroke::new(1.0_f32, Color32::from_rgb(38, 48, 70)))
                 .corner_radius(CornerRadius::same(10))
                 .inner_margin(Margin::same(14))
                 .show(&mut cols[1], |ui| {
-                    ui.heading("Telemetria Hall ao Vivo & Precisão");
+                    ui.heading("Calibração Visual & Telemetria Hall");
                     ui.add_space(6.0);
 
-                    // Performance / precision mode
                     let modes = self.device_info.performance_modes();
                     if !modes.is_empty() {
                         ui.label("Modo de Precisão do Sensor:");
@@ -170,76 +178,76 @@ impl VirgoProApp {
                         ui.separator();
                     }
 
-                    // Live travel telemetry toggle
                     ui.horizontal(|ui| {
                         let btn_text = if self.live_test_active {
                             "⏹ Parar Monitor ao Vivo"
                         } else {
-                            "📡 Iniciar Monitor de Curso ao Vivo"
+                            "📡 Iniciar Monitor ao Vivo"
                         };
                         if ui
                             .add_enabled(self.connected, egui::Button::new(btn_text))
                             .clicked()
                         {
-                            self.live_test_active = !self.live_test_active;
-                            if !self.live_test_active {
-                                self.live_depths.clear();
-                            }
-                            let _ = self
-                                .cmd_tx
-                                .send(WorkerCmd::SetLiveTest(self.live_test_active));
+                            self.toggle_live_test(!self.live_test_active);
                         }
 
                         let cal_text = if self.calibration_active {
                             "⏹ Finalizar Calibração"
                         } else {
-                            "🧲 Calibrar Sensores Hall"
+                            "🧲 Calibração Guiada Hall"
                         };
                         if ui
                             .add_enabled(self.connected, egui::Button::new(cal_text))
                             .clicked()
                         {
-                            self.calibration_active = !self.calibration_active;
-                            let _ = self
-                                .cmd_tx
-                                .send(WorkerCmd::SetCalibration(self.calibration_active));
+                            self.toggle_calibration(!self.calibration_active);
                         }
                     });
 
                     if self.calibration_active {
+                        ui.add_space(8.0);
+                        let done = self.calibrated_keys.len();
+                        let total = VIRGOPRO_KEYS.len();
+                        let frac = (done as f32 / total.max(1) as f32).clamp(0.0, 1.0);
+                        ui.add(
+                            egui::ProgressBar::new(frac).text(format!(
+                                "Progresso da Calibração: {} / {} teclas",
+                                done, total
+                            )),
+                        );
                         ui.add_space(4.0);
                         ui.colored_label(
                             Color32::from_rgb(250, 204, 21),
-                            "Modo de calibração ativo: pressione cada tecla até o fundo por 1 segundo e solte. Depois clique em 'Finalizar Calibração'.",
+                            "Pressione cada tecla até o fundo por ~1s e solte. As teclas confirmadas pelo sensor ficam VERDES no mapa acima.",
                         );
-                    }
-
-                    ui.add_space(8.0);
-                    ui.label(RichText::new("Leitura em Tempo Real (mm):").strong());
-                    if !self.live_test_active {
-                        ui.label(
-                            RichText::new("Clique em 'Iniciar Monitor de Curso ao Vivo' para visualizar a profundidade exata de cada switch magnético.")
-                                .weak(),
-                        );
-                    } else if self.recent_pressed.is_empty() {
-                        ui.label(RichText::new("Pressione qualquer tecla no teclado...").weak());
                     } else {
-                        let max_mm = self.device_info.max_travel_mm().max(3.5);
-                        for (k_idx, depth) in &self.recent_pressed {
-                            let cur_mm = self.live_depths.get(k_idx).copied().unwrap_or(*depth);
-                            ui.horizontal(|ui| {
-                                ui.label(
-                                    RichText::new(format!("{:>6}", key_label(*k_idx)))
-                                        .monospace()
-                                        .strong(),
-                                );
-                                let frac = (cur_mm / max_mm).clamp(0.0, 1.0);
-                                ui.add(
-                                    egui::ProgressBar::new(frac)
-                                        .desired_width(220.0)
-                                        .text(format!("{:.3} mm", cur_mm)),
-                                );
-                            });
+                        ui.add_space(8.0);
+                        ui.label(RichText::new("Leitura em Tempo Real (mm):").strong());
+                        if !self.live_test_active {
+                            ui.label(
+                                RichText::new("Ative o Monitor ao Vivo (ou abra a aba 📊 Input Lab) para ver curvas de atuação e treinar Counter-Strafe.")
+                                    .weak(),
+                            );
+                        } else if self.recent_pressed.is_empty() {
+                            ui.label(RichText::new("Pressione qualquer tecla no teclado...").weak());
+                        } else {
+                            let max_mm = self.device_info.max_travel_mm().max(3.5);
+                            for (k_idx, depth) in &self.recent_pressed {
+                                let cur_mm = self.live_depths.get(k_idx).copied().unwrap_or(*depth);
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(format!("{:>6}", key_label(*k_idx)))
+                                            .monospace()
+                                            .strong(),
+                                    );
+                                    let frac = (cur_mm / max_mm).clamp(0.0, 1.0);
+                                    ui.add(
+                                        egui::ProgressBar::new(frac)
+                                            .desired_width(220.0)
+                                            .text(format!("{:.2} mm", cur_mm)),
+                                    );
+                                });
+                            }
                         }
                     }
                 });

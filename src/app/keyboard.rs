@@ -10,17 +10,17 @@ use super::{ActiveTab, VirgoProApp};
 impl VirgoProApp {
     pub(in crate::app) fn render_keyboard_canvas(&mut self, ui: &mut egui::Ui) {
         let adv_entries = parse_advanced_keys(&self.keymap, &self.advanced_keys);
-        let mut adv_badges: HashMap<u8, &'static str> = HashMap::new();
+        let mut adv_badges: HashMap<u8, (&'static str, Color32)> = HashMap::new();
         for entry in &adv_entries {
-            let label = match entry {
-                AdvancedKeyEntry::Socd(_) => "SOCD",
-                AdvancedKeyEntry::RapidShift(_) => "RS",
-                AdvancedKeyEntry::Dks { .. } => "DKS",
-                AdvancedKeyEntry::ModTap { .. } => "MT",
-                AdvancedKeyEntry::Toggle { .. } => "TGL",
+            let (label, color) = match entry {
+                AdvancedKeyEntry::Socd(_) => ("SOCD", Color32::from_rgb(250, 204, 21)),
+                AdvancedKeyEntry::RapidShift(_) => ("RS", Color32::from_rgb(251, 146, 60)),
+                AdvancedKeyEntry::Dks(_) => ("DKS", Color32::from_rgb(56, 217, 245)),
+                AdvancedKeyEntry::ModTap(_) => ("MT", Color32::from_rgb(52, 211, 153)),
+                AdvancedKeyEntry::Toggle(_) => ("TGL", Color32::from_rgb(244, 114, 182)),
             };
             for k in entry.key_indices() {
-                adv_badges.insert(k, label);
+                adv_badges.insert(k, (label, color));
             }
         }
 
@@ -30,16 +30,27 @@ impl VirgoProApp {
             .corner_radius(CornerRadius::same(12))
             .inner_margin(Margin::same(14))
             .show(ui, |ui| {
-                // Quick selection toolbar
                 ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(format!(
-                            "Pichau Virgo Pro 65%  •  {} tecla(s) selecionada(s)",
-                            self.selected_keys.len()
-                        ))
-                        .strong()
-                        .color(Color32::from_rgb(200, 212, 232)),
-                    );
+                    if self.calibration_active {
+                        ui.label(
+                            RichText::new(format!(
+                                "🧲 MODO CALIBRAÇÃO ATIVO  •  {}/{} teclas confirmadas pelo sensor Hall",
+                                self.calibrated_keys.len(),
+                                VIRGOPRO_KEYS.len()
+                            ))
+                            .strong()
+                            .color(Color32::from_rgb(74, 222, 128)),
+                        );
+                    } else {
+                        ui.label(
+                            RichText::new(format!(
+                                "Pichau Virgo Pro 65%  •  {} tecla(s) selecionada(s)",
+                                self.selected_keys.len()
+                            ))
+                            .strong()
+                            .color(Color32::from_rgb(200, 212, 232)),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button("Limpar").clicked() {
                             self.selected_keys.clear();
@@ -92,6 +103,7 @@ impl VirgoProApp {
                     }
 
                     let is_selected = self.selected_keys.contains(&key.index);
+                    let is_calibrated = self.calibrated_keys.contains(&key.index);
                     let off = (key.index as usize) * 10;
                     let travel_cfg = if off + 10 <= self.key_travels.len() {
                         Some(KeyTravelConfig::decode(&self.key_travels[off..off + 10]))
@@ -99,9 +111,16 @@ impl VirgoProApp {
                         None
                     };
 
-                    // Base keycap color
                     let mut bg = Color32::from_rgb(27, 33, 48);
-                    if show_custom_rgb && ((key.index as usize) * 3 + 2) < self.custom_rgb.len() {
+                    if self.calibration_active {
+                        if is_calibrated {
+                            bg = Color32::from_rgb(18, 72, 46);
+                        } else if self.live_adc.contains_key(&key.index) {
+                            bg = Color32::from_rgb(48, 56, 26);
+                        }
+                    } else if show_custom_rgb
+                        && ((key.index as usize) * 3 + 2) < self.custom_rgb.len()
+                    {
                         let base = (key.index as usize) * 3;
                         let cr = self.custom_rgb[base];
                         let cg = self.custom_rgb[base + 1];
@@ -117,7 +136,9 @@ impl VirgoProApp {
                         bg = Color32::from_rgb(38, 48, 68);
                     }
 
-                    let border = if is_selected {
+                    let border = if self.calibration_active && is_calibrated {
+                        Stroke::new(2.0_f32, Color32::from_rgb(34, 197, 94))
+                    } else if is_selected {
                         Stroke::new(2.0_f32, Color32::from_rgb(56, 217, 245))
                     } else if travel_cfg.map(|c| c.rapid_trigger_en).unwrap_or(false) {
                         Stroke::new(1.2_f32, Color32::from_rgb(168, 85, 247))
@@ -150,7 +171,6 @@ impl VirgoProApp {
                         }
                     }
 
-                    // Key label
                     painter.text(
                         egui::pos2(key_rect.center().x, key_rect.min.y + 13.0),
                         egui::Align2::CENTER_CENTER,
@@ -159,14 +179,28 @@ impl VirgoProApp {
                         Color32::from_rgb(235, 242, 255),
                     );
 
-                    // Bottom sub-label: actuation mm or badge
-                    if let Some(badge) = adv_badges.get(&key.index) {
+                    if self.calibration_active {
+                        let (txt, col) = if is_calibrated {
+                            ("✓ OK".to_string(), Color32::from_rgb(74, 222, 128))
+                        } else if let Some(adc) = self.live_adc.get(&key.index) {
+                            (format!("{}", adc), Color32::from_rgb(250, 204, 21))
+                        } else {
+                            ("...".to_string(), Color32::from_rgb(110, 122, 146))
+                        };
+                        painter.text(
+                            egui::pos2(key_rect.center().x, key_rect.max.y - 9.0),
+                            egui::Align2::CENTER_CENTER,
+                            txt,
+                            egui::FontId::proportional(9.0),
+                            col,
+                        );
+                    } else if let Some((badge, col)) = adv_badges.get(&key.index) {
                         painter.text(
                             egui::pos2(key_rect.center().x, key_rect.max.y - 9.0),
                             egui::Align2::CENTER_CENTER,
                             *badge,
                             egui::FontId::proportional(9.0),
-                            Color32::from_rgb(250, 204, 21),
+                            *col,
                         );
                     } else if let Some(cfg) = travel_cfg {
                         let mm = (cfg.press_marker as f32) * step;
