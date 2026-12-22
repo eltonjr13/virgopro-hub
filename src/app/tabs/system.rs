@@ -1,7 +1,7 @@
 use eframe::egui::{self, RichText};
 
 use crate::app::theme::{
-    card_frame, pill_badge, section_header, ACCENT_CYAN, ACCENT_EMERALD, TEXT_MUTED, TEXT_PRIMARY,
+    card_frame, pill_badge, section_header, ACCENT, ACCENT_EMERALD, TEXT_MUTED, TEXT_PRIMARY,
     TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -22,7 +22,7 @@ impl VirgoProApp {
                 ui.add_enabled_ui(self.connected, |ui| {
                     let mut win_lock = self.general.win_lock();
                     if ui
-                        .checkbox(&mut win_lock, "🔒 Bloquear tecla Windows (Win Lock)")
+                        .checkbox(&mut win_lock, "Bloquear tecla Windows (Win Lock)")
                         .changed()
                     {
                         self.general.set_win_lock(win_lock);
@@ -33,7 +33,7 @@ impl VirgoProApp {
                     if ui
                         .checkbox(
                             &mut nkro,
-                            "⚡ N-Key Rollover completo (Anti-Ghosting global)",
+                            "N-Key Rollover completo (Anti-Ghosting global)",
                         )
                         .changed()
                     {
@@ -65,7 +65,7 @@ impl VirgoProApp {
                 if ui
                     .checkbox(
                         &mut min_tray,
-                        "📥 Ao fechar a janela, minimizar para a bandeja (mantém Auto-Switch ativo)",
+                        "Ao fechar a janela, minimizar para a bandeja (mantém Auto-Switch ativo)",
                     )
                     .changed()
                 {
@@ -102,7 +102,7 @@ impl VirgoProApp {
                         ui.end_row();
 
                         ui.label(RichText::new("Interface HID").color(TEXT_MUTED));
-                        ui.label(RichText::new(&self.interface_label).monospace().color(ACCENT_CYAN));
+                        ui.label(RichText::new(&self.interface_label).monospace().color(ACCENT));
                         ui.end_row();
 
                         ui.label(RichText::new("Firmware").color(TEXT_MUTED));

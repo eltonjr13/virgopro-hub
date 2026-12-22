@@ -1,7 +1,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, BG_DEEP,
+    ACCENT_AMBER, ACCENT, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, BG_DEEP,
     BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
@@ -49,7 +49,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
             let col = if actuated {
                 ACCENT_EMERALD
             } else if p.live_active {
-                ACCENT_CYAN
+                ACCENT
             } else {
                 TEXT_SECONDARY
             };
@@ -110,7 +110,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     painter.rect_stroke(
         hall_rect,
         CornerRadius::same(2),
-        Stroke::new(1.0_f32, if actuated { ACCENT_EMERALD } else { ACCENT_CYAN }),
+        Stroke::new(1.0_f32, if actuated { ACCENT_EMERALD } else { ACCENT }),
         egui::StrokeKind::Inside,
     );
     painter.text(
@@ -158,7 +158,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
             if actuated {
                 ACCENT_EMERALD
             } else {
-                ACCENT_CYAN
+                ACCENT
             },
         ),
         egui::StrokeKind::Inside,
@@ -230,7 +230,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
             magnet_rect.max,
         ),
         CornerRadius::same(1),
-        ACCENT_CYAN,
+        ACCENT,
     );
 
     // 4. Right-side precision travel ruler & zone overlays
@@ -282,7 +282,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
                 Pos2::new(bar_rect.max.x - 3.0, cur_y),
             ),
             CornerRadius::same(3),
-            if actuated { ACCENT_EMERALD } else { ACCENT_CYAN },
+            if actuated { ACCENT_EMERALD } else { ACCENT },
         );
     }
 
@@ -292,14 +292,14 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
             Pos2::new(bar_rect.min.x - 10.0, act_y),
             Pos2::new(bar_rect.max.x + 10.0, act_y),
         ],
-        Stroke::new(2.0_f32, ACCENT_CYAN),
+        Stroke::new(2.0_f32, ACCENT),
     );
     painter.text(
         Pos2::new(bar_rect.max.x + 14.0, act_y - 6.0),
         egui::Align2::LEFT_CENTER,
         format!("Atuação {:.2}mm", p.actuation_mm),
         egui::FontId::proportional(10.5),
-        ACCENT_CYAN,
+        ACCENT,
     );
 
     // Release line if distinct

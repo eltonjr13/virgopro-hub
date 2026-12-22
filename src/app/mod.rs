@@ -1,3 +1,5 @@
+mod shell;
+mod studio;
 mod keyboard;
 mod switch_viz;
 mod tabs;
@@ -9,7 +11,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self,Pos2};
 
 use crate::audio_engine::{AudioProfileSettings, AudioSystemSnapshot};
 use crate::input_lab::InputLabState;
@@ -25,14 +27,10 @@ use crate::protocol::{
 use crate::tray::{SystemTrayController, TrayAction};
 use crate::window_monitor::ActiveWindowApp;
 
-use theme::{
-    apply_flagship_theme, pill_badge, ACCENT_AMBER, ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE,
-    ACCENT_VIOLET, BG_DEEP, BG_SIDEBAR, BG_SURFACE, BG_SURFACE_ALT, BORDER_SUBTLE, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
-};
+use theme::apply_theme;
 use worker::{run_worker_thread, WorkerCmd, WorkerEvent};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(in crate::app) enum ActiveTab {
     Magnetic,
     AdvancedKeys,
@@ -166,6 +164,7 @@ pub struct VirgoProApp {
     pub(in crate::app) audio_profile_edit: AudioProfileSettings,
     audio_fast_poll_active: bool,
 
+    studio: studio::Studio,
     // UI state
     pub(in crate::app) active_tab: ActiveTab,
     pub(in crate::app) kb_view_mode: KeyboardViewMode,
@@ -229,7 +228,7 @@ pub struct VirgoProApp {
 
 impl VirgoProApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        apply_flagship_theme(&cc.egui_ctx);
+        apply_theme(&cc.egui_ctx);
 
         let config = AppConfig::load();
         let tray = SystemTrayController::new(
@@ -261,6 +260,9 @@ impl VirgoProApp {
             .map(|p| p.id.clone())
             .unwrap_or_default();
 
+        Self::with_state(config, tray, cmd_tx, evt_rx, selected, default_new_rule_prof)
+    }
+    fn with_state(config:AppConfig,tray:Option<SystemTrayController>,cmd_tx:Sender<WorkerCmd>,evt_rx:Receiver<WorkerEvent>,selected:HashSet<u8>,default_new_rule_prof:String)->Self {
         Self {
             cmd_tx,
             evt_rx,
@@ -291,6 +293,7 @@ impl VirgoProApp {
             audio_snapshot: AudioSystemSnapshot::default(),
             audio_profile_edit: AudioProfileSettings::default(),
             audio_fast_poll_active: false,
+            studio: Default::default(),
             active_tab: ActiveTab::Magnetic,
             kb_view_mode: KeyboardViewMode::Actuation,
             selected_keys: selected,
@@ -789,296 +792,6 @@ impl VirgoProApp {
         }
     }
 
-    fn render_sidebar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        // Brand emblem header
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let (icon_rect, _) = ui.allocate_exact_size(Vec2::new(34.0, 34.0), Sense::hover());
-            let p = ui.painter_at(icon_rect);
-            p.rect(
-                icon_rect,
-                CornerRadius::same(9),
-                Color32::from_rgb(16, 38, 52),
-                Stroke::new(1.4_f32, ACCENT_CYAN),
-                egui::StrokeKind::Inside,
-            );
-            // Stylized Hall switch glyph inside brand badge
-            p.rect_filled(
-                Rect::from_center_size(icon_rect.center() - Vec2::new(0.0, 4.0), Vec2::new(16.0, 7.0)),
-                CornerRadius::same(2),
-                ACCENT_CYAN,
-            );
-            p.rect_filled(
-                Rect::from_center_size(icon_rect.center() + Vec2::new(0.0, 5.0), Vec2::new(10.0, 6.0)),
-                CornerRadius::same(2),
-                ACCENT_VIOLET,
-            );
-
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.label(
-                    RichText::new("VIRGOPRO HUB")
-                        .size(15.0)
-                        .strong()
-                        .color(TEXT_PRIMARY),
-                );
-                ui.label(
-                    RichText::new("MULTI-DEVICE SUITE")
-                        .size(9.5)
-                        .monospace()
-                        .color(ACCENT_CYAN),
-                );
-            });
-        });
-
-        ui.add_space(12.0);
-        ui.label(
-            RichText::new("PERIFÉRICOS & HUB")
-                .size(10.0)
-                .strong()
-                .color(TEXT_MUTED),
-        );
-        ui.add_space(4.0);
-
-        let nav_items = [
-            (ActiveTab::Magnetic, "⚡", "Switches", "Atuação & Rapid Trigger"),
-            (ActiveTab::AdvancedKeys, "🎯", "Avançado", "DKS · MT · TGL · SOCD"),
-            (ActiveTab::InputLab, "📊", "Input Lab", "Curva Hall & Strafe"),
-            (ActiveTab::Lighting, "🌈", "Iluminação", "19 Modos & Por Tecla"),
-            (ActiveTab::Mouse, "🖱", "Mouse", "AJ139 V2 MC · DPI/Sensor"),
-            (ActiveTab::Audio, "🎧", "Fone & Áudio", "L80 · Mixer · AGC · VU"),
-            (ActiveTab::Profiles, "🔄", "Perfis", "Auto-Switch Unificado"),
-            (ActiveTab::System, "⚙️", "Sistema", "Hardware & Diagnóstico"),
-        ];
-
-        for (tab, icon, title, subtitle) in nav_items {
-            let selected = self.active_tab == tab;
-            let desired = Vec2::new(ui.available_width(), 44.0);
-            let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
-            let painter = ui.painter_at(rect);
-
-            let bg = if selected {
-                Color32::from_rgba_unmultiplied(34, 211, 238, 22)
-            } else if resp.hovered() {
-                BG_SURFACE_ALT
-            } else {
-                Color32::TRANSPARENT
-            };
-            let border = if selected {
-                Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(34, 211, 238, 95))
-            } else {
-                Stroke::NONE
-            };
-
-            painter.rect(rect, CornerRadius::same(10), bg, border, egui::StrokeKind::Inside);
-
-            if selected {
-                let pill = Rect::from_min_max(
-                    Pos2::new(rect.min.x + 2.0, rect.min.y + 8.0),
-                    Pos2::new(rect.min.x + 5.5, rect.max.y - 8.0),
-                );
-                painter.rect_filled(pill, CornerRadius::same(2), ACCENT_CYAN);
-            }
-
-            painter.text(
-                Pos2::new(rect.min.x + 18.0, rect.center().y),
-                egui::Align2::CENTER_CENTER,
-                icon,
-                egui::FontId::proportional(15.0),
-                if selected { ACCENT_CYAN } else { TEXT_SECONDARY },
-            );
-            painter.text(
-                Pos2::new(rect.min.x + 36.0, rect.min.y + 14.0),
-                egui::Align2::LEFT_CENTER,
-                title,
-                egui::FontId::proportional(13.0),
-                if selected { TEXT_PRIMARY } else { TEXT_SECONDARY },
-            );
-            painter.text(
-                Pos2::new(rect.min.x + 36.0, rect.min.y + 30.0),
-                egui::Align2::LEFT_CENTER,
-                subtitle,
-                egui::FontId::proportional(10.0),
-                TEXT_MUTED,
-            );
-
-            if resp.clicked() {
-                self.active_tab = tab;
-            }
-            ui.add_space(2.0);
-        }
-
-        // Bottom multi-device hardware status card pinned at bottom of sidebar
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-            ui.add_space(4.0);
-            egui::Frame::new()
-                .fill(BG_SURFACE)
-                .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::same(10))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-
-                    // Keyboard line
-                    ui.horizontal(|ui| {
-                        let col = if self.connected { ACCENT_EMERALD } else { ACCENT_AMBER };
-                        ui.label(
-                            RichText::new(if self.connected { "●" } else { "○" })
-                                .size(10.0)
-                                .color(col),
-                        );
-                        ui.label(RichText::new("Virgo Pro").size(11.0).strong().color(TEXT_PRIMARY));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(
-                                RichText::new(if self.connected {
-                                    format!("v{}", self.device_info.firmware_version)
-                                } else {
-                                    "Offline".to_string()
-                                })
-                                .size(10.0)
-                                .monospace()
-                                .color(TEXT_MUTED),
-                            );
-                        });
-                    });
-
-                    // Mouse line
-                    ui.horizontal(|ui| {
-                        let col = if self.mouse_connected { ACCENT_EMERALD } else { ACCENT_AMBER };
-                        ui.label(
-                            RichText::new(if self.mouse_connected { "●" } else { "○" })
-                                .size(10.0)
-                                .color(col),
-                        );
-                        ui.label(RichText::new("AJ139 V2").size(11.0).strong().color(TEXT_PRIMARY));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let badge = if self.mouse_connected {
-                                match self.mouse_battery {
-                                    Some(b) if b.charging => format!("⚡{}%", b.percent),
-                                    Some(b) => format!("{}%", b.percent),
-                                    None => "2.4G".to_string(),
-                                }
-                            } else {
-                                "Offline".to_string()
-                            };
-                            ui.label(
-                                RichText::new(badge)
-                                    .size(10.0)
-                                    .monospace()
-                                    .color(if self.mouse_connected { ACCENT_CYAN } else { TEXT_MUTED }),
-                            );
-                        });
-                    });
-
-                    // Headset L80 line
-                    let l80_ep = self
-                        .audio_snapshot
-                        .render_endpoints
-                        .iter()
-                        .find(|e| e.is_l80);
-                    ui.horizontal(|ui| {
-                        let col = if l80_ep.is_some() { ACCENT_EMERALD } else { ACCENT_AMBER };
-                        ui.label(
-                            RichText::new(if l80_ep.is_some() { "●" } else { "○" })
-                                .size(10.0)
-                                .color(col),
-                        );
-                        ui.label(RichText::new("Fone L80").size(11.0).strong().color(TEXT_PRIMARY));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let badge = match l80_ep {
-                                Some(ep) if ep.muted => "Mudo".to_string(),
-                                Some(ep) => format!("{:.0}%", ep.volume_percent),
-                                None => "Offline".to_string(),
-                            };
-                            ui.label(
-                                RichText::new(badge)
-                                    .size(10.0)
-                                    .monospace()
-                                    .color(if l80_ep.is_some() { ACCENT_VIOLET } else { TEXT_MUTED }),
-                            );
-                        });
-                    });
-
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        if ui.small_button("↻ Sync").on_hover_text("Sincronizar todos os periféricos").clicked() {
-                            let _ = self.cmd_tx.send(if self.connected {
-                                WorkerCmd::RefreshAll
-                            } else {
-                                WorkerCmd::Connect
-                            });
-                            let _ = self.cmd_tx.send(if self.mouse_connected {
-                                WorkerCmd::MouseRefresh
-                            } else {
-                                WorkerCmd::MouseConnect
-                            });
-                            let _ = self.cmd_tx.send(WorkerCmd::AudioRefresh);
-                        }
-                        if ui.small_button("📥 Bandeja").clicked() {
-                            self.window_visible = false;
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-                        }
-                    });
-                });
-        });
-    }
-
-    fn render_workspace_header(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            let (title, badge_txt, badge_col) = match self.active_tab {
-                ActiveTab::Magnetic => ("Switches Magnéticos", "HALL 0.1mm", ACCENT_CYAN),
-                ActiveTab::AdvancedKeys => ("Teclas Avançadas", "DKS · MT · TGL · SOCD", ACCENT_VIOLET),
-                ActiveTab::InputLab => ("Input Lab & Telemetria", "TEMPO REAL", ACCENT_EMERALD),
-                ActiveTab::Lighting => ("Iluminação RGB", "19 MODOS + CUSTOM", ACCENT_ROSE),
-                ActiveTab::Mouse => ("Mouse AJAZZ AJ139 V2 MC", "2.4G · 26K DPI · PRO", ACCENT_CYAN),
-                ActiveTab::Audio => ("Fone L80 & Central de Áudio", "WASAPI · AGC · MIXER", ACCENT_VIOLET),
-                ActiveTab::Profiles => ("Perfis & Auto-Switch", "MULTI-DISPOSITIVO", ACCENT_EMERALD),
-                ActiveTab::System => ("Sistema & Hardware", "DIAGNÓSTICO", TEXT_SECONDARY),
-            };
-
-            ui.label(RichText::new(title).size(20.0).strong().color(TEXT_PRIMARY));
-            pill_badge(ui, badge_txt, badge_col);
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Quick Auto-Switch toggle
-                let mut auto_en = self.config.auto_switch_enabled;
-                if ui
-                    .checkbox(&mut auto_en, "Auto-Switch")
-                    .on_hover_text("Troca automática de perfil ao focar jogos/apps")
-                    .changed()
-                {
-                    self.config.auto_switch_enabled = auto_en;
-                    self.save_config_and_sync();
-                }
-
-                // Active profile quick selector
-                if !self.config.profiles.is_empty() {
-                    let current_name = self
-                        .config
-                        .active_profile_id
-                        .as_deref()
-                        .and_then(|id| self.config.find_profile(id))
-                        .map(|p| p.name.clone())
-                        .unwrap_or_else(|| "Selecionar".to_string());
-                    let mut chosen: Option<String> = None;
-                    egui::ComboBox::from_id_salt("header_profile_combo")
-                        .selected_text(format!("Perfil: {}", current_name))
-                        .show_ui(ui, |ui| {
-                            for p in &self.config.profiles {
-                                let selected =
-                                    self.config.active_profile_id.as_deref() == Some(&p.id);
-                                if ui.selectable_label(selected, &p.name).clicked() {
-                                    chosen = Some(p.id.clone());
-                                }
-                            }
-                        });
-                    if let Some(id) = chosen {
-                        self.apply_profile_by_id(&id);
-                    }
-                }
-            });
-        });
-    }
 }
 
 impl eframe::App for VirgoProApp {
@@ -1113,82 +826,9 @@ impl eframe::App for VirgoProApp {
             return;
         }
 
-        // Left navigation sidebar
-        egui::SidePanel::left("nav_sidebar")
-            .resizable(false)
-            .exact_width(218.0)
-            .frame(
-                egui::Frame::new()
-                    .fill(BG_SIDEBAR)
-                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                    .inner_margin(Margin::same(14)),
-            )
-            .show(ctx, |ui| {
-                self.render_sidebar(ui, ctx);
-            });
-
-        // Subtle bottom status / toast bar
-        egui::TopBottomPanel::bottom("status_bar")
-            .frame(
-                egui::Frame::new()
-                    .fill(BG_SIDEBAR)
-                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-                    .inner_margin(Margin::symmetric(16, 6)),
-            )
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some((ok, ref msg, when)) = self.toast {
-                        if when.elapsed() < Duration::from_secs(6) {
-                            let col = if ok { ACCENT_EMERALD } else { ACCENT_ROSE };
-                            ui.label(RichText::new(msg).size(12.0).color(col));
-                        }
-                    } else {
-                        ui.label(
-                            RichText::new("Dica: clique e arraste sobre o teclado para selecionar várias teclas ao mesmo tempo.")
-                                .size(11.5)
-                                .color(TEXT_MUTED),
-                        );
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if let Some(ref fg) = self.current_foreground_app {
-                            ui.label(
-                                RichText::new(format!("Foco: {}", fg.exe_name))
-                                    .size(11.5)
-                                    .monospace()
-                                    .color(TEXT_MUTED),
-                            );
-                        }
-                    });
-                });
-            });
-
-        // Main workspace
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(BG_DEEP)
-                    .inner_margin(Margin::same(16)),
-            )
-            .show(ctx, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    self.render_workspace_header(ui);
-                    ui.add_space(12.0);
-                    if self.active_tab.shows_keyboard_canvas() {
-                        self.render_keyboard_canvas(ui);
-                        ui.add_space(14.0);
-                    }
-
-                    match self.active_tab {
-                        ActiveTab::Magnetic => self.render_magnetic_tab(ui),
-                        ActiveTab::AdvancedKeys => self.render_advanced_keys_tab(ui),
-                        ActiveTab::InputLab => self.render_input_lab_tab(ui),
-                        ActiveTab::Lighting => self.render_lighting_tab(ui),
-                        ActiveTab::Mouse => self.render_mouse_tab(ui),
-                        ActiveTab::Audio => self.render_audio_tab(ui),
-                        ActiveTab::Profiles => self.render_profiles_tab(ui),
-                        ActiveTab::System => self.render_system_tab(ui),
-                    }
-                });
-            });
+        self.workspace(ctx);
     }
 }
+
+#[cfg(test)]
+mod preview;

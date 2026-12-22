@@ -2,7 +2,7 @@ use eframe::egui::{self, CornerRadius, Rect, RichText, Sense, Vec2};
 
 use crate::app::theme::{
     card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
+    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -32,7 +32,7 @@ impl VirgoProApp {
                         } else {
                             pill_badge(ui, "L80 OFFLINE", ACCENT_AMBER);
                         }
-                        pill_badge(ui, "WASAPI CORE AUDIO", ACCENT_CYAN);
+                        pill_badge(ui, "WASAPI CORE AUDIO", ACCENT);
                     });
                     ui.label(
                         RichText::new("Controle nativo de volume, balanço estéreo L/R, Hardware AGC (L80), VU meters ao vivo e mixer por aplicativo.")
@@ -176,7 +176,7 @@ impl VirgoProApp {
 
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button("📥 Capturar Níveis Atuais do Windows").clicked() {
+                        if ui.button("Capturar Níveis Atuais do Windows").clicked() {
                             if let Some(ep) = renders
                                 .iter()
                                 .find(|e| e.is_l80)
@@ -207,7 +207,7 @@ impl VirgoProApp {
                                 "Níveis atuais capturados! Salve ou sobrescreva um perfil na aba Perfis.",
                             );
                         }
-                        if primary_button(ui, true, "▶ Testar Agora").clicked() {
+                        if primary_button(ui, true, "Testar Agora").clicked() {
                             let mut test_cfg = self.audio_profile_edit.clone();
                             test_cfg.apply_on_switch = true;
                             // Apply immediately via endpoints
@@ -292,7 +292,7 @@ impl VirgoProApp {
                                 TEXT_SECONDARY,
                             );
 
-                            let mute_txt = if s.muted { "🔇 Mudo" } else { "🔊 Som" };
+                            let mute_txt = if s.muted { "Mudo" } else { "Som" };
                             if ui
                                 .add(egui::Button::new(mute_txt).selected(s.muted).small())
                                 .clicked()
@@ -339,7 +339,7 @@ impl VirgoProApp {
                         .color(TEXT_PRIMARY),
                 );
                 if ep.is_l80 {
-                    pill_badge(ui, "L80", ACCENT_CYAN);
+                    pill_badge(ui, "L80", ACCENT);
                 }
                 if ep.is_default {
                     pill_badge(ui, "PADRÃO", ACCENT_EMERALD);
@@ -359,11 +359,11 @@ impl VirgoProApp {
 
             ui.horizontal(|ui| {
                 let mute_label = if ep.muted {
-                    if ep.is_capture { "🎙 Mudo" } else { "🔇 Mudo" }
+                    if ep.is_capture { "Mudo" } else { "Mudo" }
                 } else if ep.is_capture {
-                    "🎙 Ativo"
+                    "Ativo"
                 } else {
-                    "🔊 Ativo"
+                    "Ativo"
                 };
                 if ui
                     .add(egui::Button::new(mute_label).selected(ep.muted).small())

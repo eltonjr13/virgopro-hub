@@ -2,7 +2,7 @@ use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Str
 
 use crate::app::theme::{
     card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_DEEP, BORDER_SUBTLE, TEXT_MUTED,
+    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_DEEP, BORDER_SUBTLE, TEXT_MUTED,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -97,7 +97,7 @@ impl VirgoProApp {
                                             .collect();
                                         (
                                             "DKS",
-                                            ACCENT_CYAN,
+                                            ACCENT,
                                             format!("Tecla {}", key_label(d.key_index)),
                                             format!(
                                                 "Ações: [{}]  ·  {:.1} mm / {:.1} mm",
@@ -169,7 +169,7 @@ impl VirgoProApp {
                                                 if ui
                                                     .add_enabled(
                                                         self.connected,
-                                                        egui::Button::new("🗑").small(),
+                                                        egui::Button::new("Excluir").small(),
                                                     )
                                                     .clicked()
                                                 {
@@ -208,7 +208,7 @@ impl VirgoProApp {
                     }
                 });
             if ui
-                .small_button("⚡ Preset: W = Andar + Shift no Fundo")
+                .small_button("Preset: W = Andar + Shift no Fundo")
                 .clicked()
             {
                 self.dks_target_key = 17;
@@ -292,17 +292,17 @@ impl VirgoProApp {
             && (0..4).any(|i| {
                 self.dks_row_keys[i].is_some() && self.dks_row_presets[i] != DksRowPreset::Off
             });
-        if primary_button(ui, can_save, "💾 Salvar DKS no Teclado").clicked() {
+        if primary_button(ui, can_save, "Salvar DKS no Teclado").clicked() {
             let step_mm = self.device_info.key_step_mm.max(0.001);
             let low_m = (self.dks_low_mm / step_mm).round() as u16;
             let high_m = (self.dks_high_mm / step_mm).round() as u16;
             let mut rows: [DksRow; 4] = Default::default();
-            for i in 0..4 {
+            for (i,row) in rows.iter_mut().enumerate() {
                 if let Some(k_idx) = self.dks_row_keys[i] {
                     let segs = self.dks_row_presets[i].to_segments();
                     if !segs.is_empty() {
                         if let Some(pk) = find_key(k_idx) {
-                            rows[i] = DksRow {
+                            *row = DksRow {
                                 action: Some(KeyAction {
                                     code_type: pk.code_type(),
                                     hid_code: pk.hid_usage,
@@ -365,8 +365,8 @@ impl VirgoProApp {
             );
         }
 
-        let colors = [ACCENT_CYAN, ACCENT_VIOLET, ACCENT_EMERALD, ACCENT_AMBER];
-        for row_idx in 0..4 {
+        let colors = [ACCENT, ACCENT_VIOLET, ACCENT_EMERALD, ACCENT_AMBER];
+        for (row_idx,&col) in colors.iter().enumerate() {
             let y = rect.min.y + 27.0 + row_idx as f32 * 16.0;
             let k_lbl = self.dks_row_keys[row_idx]
                 .map(key_label)
@@ -387,7 +387,7 @@ impl VirgoProApp {
                 for seg in self.dks_row_presets[row_idx].to_segments() {
                     let x0 = col_x(seg.start_stage);
                     let x1 = col_x(seg.end_stage);
-                    let col = colors[row_idx];
+                    
                     if seg.start_stage == seg.end_stage {
                         p.circle_filled(Pos2::new(x0, y), 4.5, col);
                     } else {
@@ -419,7 +419,7 @@ impl VirgoProApp {
                         ui.selectable_value(&mut self.mt_target_key, k.index, k.label);
                     }
                 });
-            if ui.small_button("⚡ Preset Dev: Caps → Esc / LCtrl").clicked() {
+            if ui.small_button("Preset Dev: Caps → Esc / LCtrl").clicked() {
                 self.mt_target_key = 30;
                 self.mt_tap_key = 0;
                 self.mt_hold_key = 60;
@@ -457,7 +457,7 @@ impl VirgoProApp {
         if primary_button(
             ui,
             self.connected && !self.keymap.is_empty(),
-            "💾 Salvar Mod Tap",
+            "Salvar Mod Tap",
         )
         .clicked()
         {
@@ -510,7 +510,7 @@ impl VirgoProApp {
                     }
                 });
 
-            if ui.small_button("⚡ LShift Auto-Sprint").clicked() {
+            if ui.small_button("LShift Auto-Sprint").clicked() {
                 self.tgl_target_key = 45;
                 self.tgl_action_key = 45;
                 self.tgl_hold_ms = 180;
@@ -527,7 +527,7 @@ impl VirgoProApp {
         if primary_button(
             ui,
             self.connected && !self.keymap.is_empty(),
-            "💾 Salvar Toggle",
+            "Salvar Toggle",
         )
         .clicked()
         {
@@ -599,7 +599,7 @@ impl VirgoProApp {
             let can_save = self.connected
                 && !self.keymap.is_empty()
                 && self.socd_key1 != self.socd_key2;
-            if primary_button(ui, can_save, "💾 Salvar Par no Teclado").clicked() {
+            if primary_button(ui, can_save, "Salvar Par no Teclado").clicked() {
                 self.add_socd_or_rs_binding(
                     existing.to_vec(),
                     self.socd_key1,
@@ -612,7 +612,7 @@ impl VirgoProApp {
                 && ui
                     .add_enabled(
                         self.connected && !self.keymap.is_empty(),
-                        egui::Button::new("⚡ Preset Rápido: A + D (Snap Tap)"),
+                        egui::Button::new("Preset Rápido: A + D (Snap Tap)"),
                     )
                     .clicked()
             {

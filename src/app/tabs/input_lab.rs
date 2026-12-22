@@ -1,7 +1,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    card_frame, kpi_box, pill_badge, primary_button, section_header, ACCENT_AMBER, ACCENT_CYAN,
+    card_frame, kpi_box, pill_badge, primary_button, section_header, ACCENT_AMBER, ACCENT,
     ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET_SOFT, BG_DEEP, BORDER_SUBTLE, TEXT_MUTED,
 };
 use crate::app::VirgoProApp;
@@ -18,7 +18,7 @@ impl VirgoProApp {
                     if ui
                         .add_enabled(
                             self.connected,
-                            egui::Button::new(RichText::new("⏹ Parar Captura Hall ao Vivo").strong()),
+                            egui::Button::new(RichText::new("Parar Captura Hall ao Vivo").strong()),
                         )
                         .clicked()
                     {
@@ -28,7 +28,7 @@ impl VirgoProApp {
                 } else if primary_button(
                     ui,
                     self.connected,
-                    "📡 Iniciar Captura Hall ao Vivo (Input Lab)",
+                    "Iniciar Captura Hall ao Vivo (Input Lab)",
                 )
                 .clicked()
                 {
@@ -41,7 +41,7 @@ impl VirgoProApp {
                     "Seguir última tecla pressionada",
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button("🗑 Zerar Estatísticas").clicked() {
+                    if ui.small_button("Zerar Estatísticas").clicked() {
                         self.input_lab.clear_stats();
                     }
                 });
@@ -74,7 +74,7 @@ impl VirgoProApp {
                         pill_badge(
                             ui,
                             &format!("{:.2} mm (pico {:.2})", cur_mm, self.input_lab.peak_mm),
-                            ACCENT_CYAN,
+                            ACCENT,
                         );
                     });
                 });
@@ -119,14 +119,14 @@ impl VirgoProApp {
                             Pos2::new(rect.min.x + 36.0, act_y),
                             Pos2::new(rect.max.x - 10.0, act_y),
                         ],
-                        Stroke::new(1.5_f32, ACCENT_CYAN),
+                        Stroke::new(1.5_f32, ACCENT),
                     );
                     painter.text(
                         Pos2::new(rect.max.x - 12.0, act_y - 9.0),
                         egui::Align2::RIGHT_CENTER,
                         format!("Atuação {:.2} mm", act_mm),
                         egui::FontId::proportional(10.0),
-                        ACCENT_CYAN,
+                        ACCENT,
                     );
 
                     if cfg.base_deadzone > 0 {
@@ -182,7 +182,7 @@ impl VirgoProApp {
                             Stroke::new(2.2_f32, ACCENT_VIOLET_SOFT),
                         ));
                         if let Some(&last_pt) = pts.last() {
-                            painter.circle_filled(last_pt, 4.0, ACCENT_CYAN);
+                            painter.circle_filled(last_pt, 4.0, ACCENT);
                         }
                     }
                 } else {
@@ -200,7 +200,7 @@ impl VirgoProApp {
             card_frame().show(&mut cols[1], |ui| {
                 section_header(
                     ui,
-                    "🎯 Counter-Strafe Trainer",
+                    "Counter-Strafe Trainer",
                     "Meça overlap e gap em milissegundos para calibrar Rapid Trigger e SOCD",
                 );
 
@@ -274,7 +274,7 @@ impl VirgoProApp {
                             self.input_lab.a_depth_mm
                         ),
                         if self.input_lab.a_down {
-                            ACCENT_CYAN
+                            ACCENT
                         } else {
                             TEXT_MUTED
                         },

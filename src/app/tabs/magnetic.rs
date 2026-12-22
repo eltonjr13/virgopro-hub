@@ -2,7 +2,7 @@ use eframe::egui::{self, RichText};
 
 use crate::app::switch_viz::{render_magnetic_switch_visualizer, SwitchVizParams};
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, ACCENT_AMBER, ACCENT_CYAN,
+    card_frame, pill_badge, primary_button, section_header, ACCENT_AMBER, ACCENT,
     ACCENT_EMERALD, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -43,7 +43,7 @@ impl VirgoProApp {
                             pill_badge(
                                 ui,
                                 &format!("{:.2} mm", self.edit_actuation_mm),
-                                ACCENT_CYAN,
+                                ACCENT,
                             );
                         });
                     });
@@ -94,7 +94,7 @@ impl VirgoProApp {
 
                     ui.checkbox(
                         &mut self.edit_rt_enabled,
-                        RichText::new("⚡ Ativar Rapid Trigger Contínuo (RT)")
+                        RichText::new("Ativar Rapid Trigger Contínuo (RT)")
                             .strong()
                             .color(ACCENT_VIOLET_SOFT),
                     );
@@ -122,7 +122,7 @@ impl VirgoProApp {
                         ui,
                         !disabled,
                         &format!(
-                            "💾 Aplicar em {} Tecla(s) Selecionada(s)",
+                            "Aplicar em {} Tecla(s) Selecionada(s)",
                             self.selected_keys.len()
                         ),
                     )
@@ -138,7 +138,7 @@ impl VirgoProApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.add_enabled_ui(self.connected, |ui| {
                         let fps_label = format!(
-                            "🎯 FPS WASD ({:.2} mm + RT {:.2} mm)",
+                            "FPS WASD ({:.2} mm + RT {:.2} mm)",
                             pr_min, fast_min
                         );
                         if ui.button(fps_label).clicked() {
@@ -150,7 +150,7 @@ impl VirgoProApp {
                                 &[17, 31, 32, 33],
                             );
                         }
-                        if ui.button("🛡 Protection Mode (Esc/Tab/Win 3.0mm)").clicked() {
+                        if ui.button("Protection Mode (Esc/Tab/Win 3.0mm)").clicked() {
                             self.apply_travel_preset(
                                 pr_max.min(3.0),
                                 false,
@@ -159,7 +159,7 @@ impl VirgoProApp {
                                 &[0, 15, 30, 61],
                             );
                         }
-                        if ui.button("⌨️ Digitação (2.00 mm)").clicked() {
+                        if ui.button("Digitação (2.00 mm)").clicked() {
                             let all: Vec<u8> = VIRGOPRO_KEYS.iter().map(|k| k.index).collect();
                             self.apply_travel_preset(
                                 2.00,
@@ -169,7 +169,7 @@ impl VirgoProApp {
                                 &all,
                             );
                         }
-                        if ui.button("↩ Padrão de Fábrica").clicked() {
+                        if ui.button("Padrão de Fábrica").clicked() {
                             let def = KeyTravelConfig::from_defaults(&self.device_info);
                             let step_mm = self.device_info.key_step_mm;
                             let all: Vec<u8> = VIRGOPRO_KEYS.iter().map(|k| k.index).collect();
@@ -226,9 +226,9 @@ impl VirgoProApp {
                 // Live Test & Visual Calibration buttons
                 ui.horizontal_wrapped(|ui| {
                     let live_btn = if self.live_test_active {
-                        "⏹ Parar Monitor ao Vivo"
+                        "Parar Monitor ao Vivo"
                     } else {
-                        "📡 Testar Curso Real (0x36)"
+                        "Testar Curso Real (0x36)"
                     };
                     if ui
                         .add_enabled(
@@ -241,9 +241,9 @@ impl VirgoProApp {
                     }
 
                     let cal_btn = if self.calibration_active {
-                        "⏹ Finalizar Calibração"
+                        "Finalizar Calibração"
                     } else {
-                        "🧲 Calibração Guiada Hall"
+                        "Calibração Guiada Hall"
                     };
                     if ui
                         .add_enabled(

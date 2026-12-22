@@ -1,7 +1,7 @@
 use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, ACCENT_CYAN, ACCENT_ROSE,
+    card_frame, pill_badge, primary_button, section_header, ACCENT, ACCENT_ROSE,
     BORDER_ACTIVE, TEXT_MUTED, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -145,9 +145,9 @@ impl VirgoProApp {
 
                     ui.separator();
                     ui.label(
-                        RichText::new("🎨 Pintura RGB por Tecla (Modo Custom #17)")
+                        RichText::new("Pintura RGB por Tecla (Modo Custom #17)")
                             .strong()
-                            .color(ACCENT_CYAN),
+                            .color(ACCENT),
                     );
                     ui.label(
                         RichText::new("Selecione teclas no teclado (clique ou arraste) e aplique a cor escolhida.")
@@ -168,7 +168,7 @@ impl VirgoProApp {
                         ui,
                         !self.selected_keys.is_empty(),
                         &format!(
-                            "🎨 Pintar {} Tecla(s) Selecionada(s)",
+                            "Pintar {} Tecla(s) Selecionada(s)",
                             self.selected_keys.len()
                         ),
                     )

@@ -2,7 +2,7 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Vec2};
 
 use crate::app::theme::{
     card_frame, kpi_box, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
+    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
     TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
@@ -30,7 +30,7 @@ impl VirgoProApp {
                             pill_badge(
                                 ui,
                                 &format!("FW v{}", self.mouse_info.firmware_version),
-                                ACCENT_CYAN,
+                                ACCENT,
                             );
                             if !self.mouse_info.online {
                                 pill_badge(ui, "STANDBY", ACCENT_AMBER);
@@ -63,12 +63,12 @@ impl VirgoProApp {
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
                 let bat_text = match self.mouse_battery {
-                    Some(b) if b.charging => format!("⚡ {}%", b.percent),
+                    Some(b) if b.charging => format!("{}%", b.percent),
                     Some(b) => format!("{}%", b.percent),
                     None => "--".to_string(),
                 };
                 let bat_col = match self.mouse_battery {
-                    Some(b) if b.charging => ACCENT_CYAN,
+                    Some(b) if b.charging => ACCENT,
                     Some(b) if b.percent <= 20 => ACCENT_ROSE,
                     Some(b) if b.percent <= 45 => ACCENT_AMBER,
                     Some(_) => ACCENT_EMERALD,
@@ -79,7 +79,7 @@ impl VirgoProApp {
                     ui,
                     "DPI Ativo",
                     &format!("{} DPI", self.mouse_config.active_dpi()),
-                    ACCENT_CYAN,
+                    ACCENT,
                 );
                 kpi_box(
                     ui,
@@ -108,7 +108,7 @@ impl VirgoProApp {
                 p.rect_filled(rect, CornerRadius::same(4), BG_SURFACE_ALT);
                 let frac = (bat.percent as f32 / 100.0).clamp(0.0, 1.0);
                 let fill_col = if bat.charging {
-                    ACCENT_CYAN
+                    ACCENT
                 } else if bat.percent <= 20 {
                     ACCENT_ROSE
                 } else if bat.percent <= 45 {
@@ -178,7 +178,7 @@ impl VirgoProApp {
                     ACCENT_ROSE,
                     ACCENT_AMBER,
                     ACCENT_EMERALD,
-                    ACCENT_CYAN,
+                    ACCENT,
                     ACCENT_VIOLET,
                     Color32::from_rgb(236, 72, 153),
                 ];
@@ -219,7 +219,7 @@ impl VirgoProApp {
                             }
 
                             if is_active {
-                                pill_badge(ui, "ATIVO", ACCENT_CYAN);
+                                pill_badge(ui, "ATIVO", ACCENT);
                             }
                         });
                     });
@@ -247,7 +247,7 @@ impl VirgoProApp {
                 ui.label(RichText::new("Presets Rápidos Pro").strong().size(12.5));
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .button("🎯 FPS Pro (800 DPI · 1kHz · LOD 1mm · MS ON)")
+                        .button("FPS Pro (800 DPI · 1kHz · LOD 1mm · MS ON)")
                         .clicked()
                     {
                         self.mouse_config.set_polling_rate(MousePollingRate::Hz1000);
@@ -264,7 +264,7 @@ impl VirgoProApp {
                         config_dirty = true;
                     }
                     if ui
-                        .button("🔋 Escritório / Eco (1200 DPI · 250Hz · Sleep 5m)")
+                        .button("Escritório / Eco (1200 DPI · 250Hz · Sleep 5m)")
                         .clicked()
                     {
                         self.mouse_config.set_polling_rate(MousePollingRate::Hz250);
@@ -406,7 +406,7 @@ impl VirgoProApp {
 
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
-                    if primary_button(ui, self.mouse_connected, "💾 Gravar Sensor & DPI no Mouse")
+                    if primary_button(ui, self.mouse_connected, "Gravar Sensor & DPI no Mouse")
                         .clicked()
                     {
                         let _ = self
@@ -430,7 +430,7 @@ impl VirgoProApp {
                         if ui
                             .add_enabled(
                                 self.mouse_connected,
-                                egui::Button::new("↺ Padrão de Fábrica").small(),
+                                egui::Button::new("Padrão de Fábrica").small(),
                             )
                             .clicked()
                         {
@@ -469,7 +469,7 @@ impl VirgoProApp {
                     });
 
                 ui.add_space(8.0);
-                if primary_button(ui, self.mouse_connected, "🖱 Gravar Botões no Mouse").clicked()
+                if primary_button(ui, self.mouse_connected, "Gravar Botões no Mouse").clicked()
                     || (buttons_dirty && self.mouse_connected)
                 {
                     let _ = self

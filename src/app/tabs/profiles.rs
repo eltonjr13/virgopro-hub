@@ -4,7 +4,7 @@ use eframe::egui::{self, RichText};
 
 use crate::app::theme::{
     card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_PRIMARY,
+    ACCENT, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_PRIMARY,
 };
 use crate::app::VirgoProApp;
 use crate::profiles::{generate_id, normalize_exe_name, AppConfig, AutoSwitchRule};
@@ -24,7 +24,7 @@ impl VirgoProApp {
                         pill_badge(
                             ui,
                             &format!("{} perfis", self.config.profiles.len()),
-                            ACCENT_CYAN,
+                            ACCENT,
                         );
                     });
                 });
@@ -35,7 +35,7 @@ impl VirgoProApp {
                             .hint_text("Nome do perfil (ex: CS2, Valorant, Trabalho)")
                             .desired_width(240.0),
                     );
-                    if primary_button(ui, true, "➕ Salvar Estado Atual").clicked() {
+                    if primary_button(ui, true, "Salvar Estado Atual").clicked() {
                         let name = std::mem::take(&mut self.new_profile_name);
                         self.capture_current_as_profile(name);
                     }
@@ -68,20 +68,20 @@ impl VirgoProApp {
                                         pill_badge(ui, "ATIVO", ACCENT_EMERALD);
                                     }
                                     if is_default {
-                                        pill_badge(ui, "⭐ PADRÃO", ACCENT_AMBER);
+                                        pill_badge(ui, "PADRÃO", ACCENT_AMBER);
                                     }
                                     if let Some(ref mc) = prof.mouse_config {
                                         pill_badge(
                                             ui,
-                                            &format!("🖱 {} DPI", mc.active_dpi()),
-                                            ACCENT_CYAN,
+                                            &format!("{} DPI", mc.active_dpi()),
+                                            ACCENT,
                                         );
                                     }
                                     if let Some(ref aud) = prof.audio {
                                         if aud.apply_on_switch {
                                             pill_badge(
                                                 ui,
-                                                &format!("🎧 {:.0}%", aud.output_volume_percent),
+                                                &format!("{:.0}%", aud.output_volume_percent),
                                                 ACCENT_VIOLET,
                                             );
                                         }
@@ -91,7 +91,7 @@ impl VirgoProApp {
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
                                             if ui
-                                                .small_button("🗑")
+                                                .small_button("Excluir")
                                                 .on_hover_text("Excluir perfil")
                                                 .clicked()
                                             {
@@ -99,20 +99,20 @@ impl VirgoProApp {
                                             }
                                             if !is_default
                                                 && ui
-                                                    .small_button("⭐")
+                                                    .small_button("Padrão")
                                                     .on_hover_text("Definir como padrão (fallback)")
                                                     .clicked()
                                             {
                                                 action_set_default = Some(prof.id.clone());
                                             }
                                             if ui
-                                                .small_button("💾")
+                                                .small_button("Atualizar")
                                                 .on_hover_text("Sobrescrever com o estado atual (Teclado + Mouse + Áudio)")
                                                 .clicked()
                                             {
                                                 action_overwrite = Some(prof.id.clone());
                                             }
-                                            if ui.small_button("▶ Aplicar").clicked() {
+                                            if ui.small_button("Aplicar").clicked() {
                                                 action_apply = Some(prof.id.clone());
                                             }
                                         },
@@ -245,7 +245,7 @@ impl VirgoProApp {
                 if let Some(ref fg) = self.current_foreground_app {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("Em foco:").size(12.0).color(TEXT_MUTED));
-                        pill_badge(ui, &fg.exe_name, ACCENT_CYAN);
+                        pill_badge(ui, &fg.exe_name, ACCENT);
                     });
                 }
 
@@ -294,7 +294,7 @@ impl VirgoProApp {
 
                     let can_add = !self.new_rule_exe.trim().is_empty()
                         && !self.new_rule_profile_id.is_empty();
-                    if primary_button(ui, can_add, "➕ Regra").clicked() {
+                    if primary_button(ui, can_add, "Regra").clicked() {
                         let exe = normalize_exe_name(&self.new_rule_exe);
                         self.config
                             .rules
@@ -345,7 +345,7 @@ impl VirgoProApp {
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {
-                                            if ui.small_button("🗑").clicked() {
+                                            if ui.small_button("Excluir").clicked() {
                                                 remove_rule = Some(rule.id.clone());
                                             }
                                         },

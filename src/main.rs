@@ -27,7 +27,7 @@ fn main() {
 
     let native_options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("VirgoPro Hub — Teclado · Mouse · Fone")
+            .with_title("kaoz.hard  /  VirgoPro Hub")
             .with_inner_size([1340.0, 860.0])
             .with_min_inner_size([1080.0, 680.0]),
         ..Default::default()
