@@ -1,4 +1,4 @@
-use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Vec2};
+use eframe::egui::{self, CornerRadius, Rect, RichText, Sense, Vec2};
 
 use crate::app::theme::{
     card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,

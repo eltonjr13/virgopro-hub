@@ -3,23 +3,38 @@
 [![CI](https://github.com/eltonjr13/virgopro-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/eltonjr13/virgopro-hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Aplicativo desktop nativo em Rust (`egui` / `eframe` + `hidapi`) criado via engenharia reversa do protocolo USB HID do teclado mecânico magnético **Pichau Virgo Pro** (`VID 0x28E9` / `PID 0x31CB`).
+Aplicativo desktop nativo em Rust (`egui` / `eframe` + `hidapi` + Windows Core Audio/WASAPI) que unifica o controle avançado de múltiplos periféricos em um único Hub:
+
+- **Teclado:** Pichau Virgo Pro Magnetic (`VID 0x28E9` / `PID 0x31CB`)
+- **Mouse:** AJAZZ AJ139 V2 MC (`VID 0xA8A5` 2.4 GHz / `0xA8A4` USB, `PID 0x2255`)
+- **Fone & Áudio:** Fone sem fio **L80** 2.4 GHz (`VID 0x4C4A` / `PID 0x4155`), microfone **Noisy Cube 01** e todos os dispositivos/sessões WASAPI do Windows
 
 ## Recursos
 
-- **Comunicação HID direta e nativa** (sem navegador / sem WebHID), validada no hardware real (`MI_01`, `UsagePage 0xFF87 / Usage 0x0020`).
-- **Layout visual interativo 65% do Pichau Virgo Pro** com seleção individual ou múltipla (`Ctrl`/`Shift` + presets `Todas`, `WASD`, `Setas`).
-- **Switches Magnéticos (Hall Effect):**
-  - Ponto de atuação (`Press`), ponto de liberação (`Release`) e deadzone inferior por tecla.
-  - **Rapid Trigger contínuo (RT)** com sensibilidade independente de pressionamento e soltura.
-  - **Monitor de curso ao vivo (`0x36` / Report ID `0x07`)** exibindo a profundidade em milímetros diretamente nas teclas e em barras de telemetria.
-  - **Calibração dos sensores Hall (`0x37`)** e seleção de modo de precisão.
-- **SOCD (Snappy Tappy) & Rapid Shift (`RS`):** criação e remoção de pares competitivos (incluindo preset rápido `A + D` com *Last Input Priority*).
-- **Iluminação RGB completa:** todos os 19 modos onboard, brilho, velocidade, direção, modo arco-íris, cor fixa e pintura **RGB por tecla** (modo custom `#17`).
-- **Perfis locais ilimitados (JSON) + Auto-Switch por Jogo/App:**
-  - Salve, atualize, exporte e importe perfis em JSON (`%APPDATA%\virgopro\virgopro-hub\config.json`).
-  - Vincule executáveis (ex.: `cs2.exe`, `VALORANT-Win64-Shipping.exe`, `code.exe`) a perfis específicos com fallback automático para o perfil padrão.
-  - **Bandeja do Sistema (System Tray):** minimize para a bandeja mantendo a troca automática de perfis rodando em segundo plano.
+### Teclado Magnético (Pichau Virgo Pro)
+- **Comunicação HID direta e nativa** (`MI_01`, `UsagePage 0xFF87 / Usage 0x0020`, telemetria em `0xFF88 / 0x0021`).
+- **Layout 65% estilizado** com seleção múltipla (clique + arrasto de caixa, `Ctrl`/`Shift`, presets) e visualizador animado em corte do switch Hall.
+- **Switches Magnéticos (Hall Effect):** atuação (`Press`), liberação (`Release`), deadzone inferior, **Rapid Trigger contínuo (RT)** e calibração guiada tecla por tecla (`0x37`).
+- **Teclas Avançadas:** **DKS** (4 estágios dinâmicos), **Mod Tap (MT)**, **Toggle (TGL)**, **SOCD (Snappy Tappy)** e **Rapid Shift (RS)**.
+- **Input Lab:** osciloscópio Hall ao vivo (`0x36`) e **Counter-Strafe Trainer (`A ↔ D`)**.
+- **Iluminação RGB:** 19 modos onboard, brilho, velocidade, direção, arco-íris e pintura **RGB por tecla**.
+
+### Mouse Sem Fio (AJAZZ AJ139 V2 MC)
+- **Comunicação HID direta** via `MI_02` (`UsagePage 0xFF01 / Usage 0x0010`), compatível com 2.4 GHz e cabo USB.
+- **Telemetria de bateria em tempo real** (porcentagem + status de carregamento) e versão do firmware.
+- **DPI & Polling Rate:** até **6 estágios independentes** (`50` a `26.000 DPI`), Polling Rate (`125 / 250 / 500 / 1000 Hz`) e presets competitivos.
+- **Motor Avançado do Sensor:** **Lift-Off Distance (LOD 1mm / 2mm)**, **Motion Sync**, **Ripple Control**, **Angle Snapping**, **Click Debounce (`0–30 ms`)**, scroll invertido, **hibernação (`1–60 min`)** e modo de despertar.
+- **Remapeamento dos 8 botões físicos** com restauração de fábrica.
+
+### Fone Sem Fio L80 & Central de Áudio (Windows Core Audio / WASAPI)
+- **Controle mestre de saídas e microfones** (`Alto-falantes (L80)`, `Microphone (L80)`, `Noisy Cube 01`, `FxSound`, etc.) com medidores **VU Peak ao vivo**.
+- **Balanço estéreo L/R** e toggle de **Hardware AGC** (`IDeviceTopology` / `IAudioAutoGainControl`) exposto pelo dongle USB do L80.
+- **Mixer por Aplicativo** em tempo real (volume e mute independentes para jogos, Discord, navegador e música).
+- **Automação de Áudio por Perfil:** aplique volumes/balanço/mute automaticamente ao trocar de jogo.
+
+### Perfis Unificados & Auto-Switch
+- **Perfis ilimitados em JSON** (`%APPDATA%\virgopro\virgopro-hub\config.json`) armazenando **Teclado + Mouse + Áudio** juntos.
+- **Auto-Switch por janela ativa (`.exe`)** rodando na **Bandeja do Sistema (System Tray)**.
 
 ## Requisitos
 
@@ -56,20 +71,28 @@ cargo test
 ```text
 .
 ├── .github/workflows/ci.yml   # CI no GitHub Actions (fmt, clippy, test, release build)
-├── docs/protocol.md           # Especificação completa do protocolo USB HID decodificado
+├── docs/
+│   ├── protocol.md            # Especificação USB HID do teclado Pichau Virgo Pro
+│   └── mouse_protocol.md      # Especificação USB HID do mouse AJAZZ AJ139 V2 MC
 ├── src/
-│   ├── main.rs                # Entry point (GUI e modo CLI --probe)
-│   ├── protocol.rs            # Framing HID, checksum, codecs magnéticos, SOCD/RS e telemetria
-│   ├── hid_driver.rs          # Comunicação USB HID via hidapi (leitura/escrita em blocos)
-│   ├── layout.rs              # Mapa físico 65% ANSI e índices da matriz do Virgo Pro
-│   ├── profiles.rs            # Persistência JSON de perfis e motor de regras Auto-Switch
+│   ├── main.rs                # Entry point (GUI e modo CLI --probe multi-dispositivo)
+│   ├── protocol.rs            # Protocolo HID do teclado (Hall, DKS/MT/TGL/SOCD/RS, telemetria)
+│   ├── hid_driver.rs          # Driver USB HID do teclado via hidapi
+│   ├── mouse_protocol.rs      # Protocolo HID do mouse AJAZZ AJ139 V2 MC (DPI, Sensor, Botões)
+│   ├── mouse_driver.rs        # Driver USB HID do mouse via hidapi
+│   ├── audio_engine.rs        # Motor Windows Core Audio / WASAPI (L80, AGC, VU, Mixer por App)
+│   ├── input_lab.rs           # Osciloscópio Hall e Counter-Strafe Trainer
+│   ├── layout.rs              # Mapa físico 65% ANSI do Virgo Pro
+│   ├── profiles.rs            # Perfis unificados JSON (Teclado + Mouse + Áudio) e Auto-Switch
 │   ├── tray.rs                # Ícone e menu na bandeja do sistema
 │   ├── window_monitor.rs      # Monitoramento da janela ativa (Win32)
 │   └── app/
-│       ├── mod.rs             # Estado principal da aplicação, barra superior, tema e loop eframe
-│       ├── worker.rs          # Thread dedicada de I/O HID, telemetria e Auto-Switch
-│       ├── keyboard.rs        # Canvas interativo do teclado 65%
-│       └── tabs/              # Abas da interface (magnetic, socd, lighting, profiles, system)
+│       ├── mod.rs             # Estado principal, barra lateral multi-dispositivo e loop eframe
+│       ├── theme.rs           # Design tokens e componentes UI
+│       ├── worker.rs          # Thread dedicada de I/O HID (Teclado+Mouse), WASAPI e Auto-Switch
+│       ├── keyboard.rs        # Canvas 3D interativo do teclado 65%
+│       ├── switch_viz.rs      # Visualizador animado em corte do switch magnético Hall
+│       └── tabs/              # Abas (magnetic, socd, input_lab, lighting, mouse, audio, profiles, system)
 ├── Cargo.toml
 └── LICENSE
 ```

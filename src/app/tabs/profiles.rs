@@ -4,7 +4,7 @@ use eframe::egui::{self, RichText};
 
 use crate::app::theme::{
     card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_PRIMARY,
+    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_PRIMARY,
 };
 use crate::app::VirgoProApp;
 use crate::profiles::{generate_id, normalize_exe_name, AppConfig, AutoSwitchRule};
@@ -70,6 +70,22 @@ impl VirgoProApp {
                                     if is_default {
                                         pill_badge(ui, "⭐ PADRÃO", ACCENT_AMBER);
                                     }
+                                    if let Some(ref mc) = prof.mouse_config {
+                                        pill_badge(
+                                            ui,
+                                            &format!("🖱 {} DPI", mc.active_dpi()),
+                                            ACCENT_CYAN,
+                                        );
+                                    }
+                                    if let Some(ref aud) = prof.audio {
+                                        if aud.apply_on_switch {
+                                            pill_badge(
+                                                ui,
+                                                &format!("🎧 {:.0}%", aud.output_volume_percent),
+                                                ACCENT_VIOLET,
+                                            );
+                                        }
+                                    }
 
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
@@ -91,18 +107,12 @@ impl VirgoProApp {
                                             }
                                             if ui
                                                 .small_button("💾")
-                                                .on_hover_text("Sobrescrever com o estado atual")
+                                                .on_hover_text("Sobrescrever com o estado atual (Teclado + Mouse + Áudio)")
                                                 .clicked()
                                             {
                                                 action_overwrite = Some(prof.id.clone());
                                             }
-                                            if ui
-                                                .add_enabled(
-                                                    self.connected,
-                                                    egui::Button::new("▶ Aplicar").small(),
-                                                )
-                                                .clicked()
-                                            {
+                                            if ui.small_button("▶ Aplicar").clicked() {
                                                 action_apply = Some(prof.id.clone());
                                             }
                                         },
@@ -130,15 +140,34 @@ impl VirgoProApp {
                     } else {
                         Some(self.advanced_keys.clone())
                     };
+                    let m_cfg = if self.mouse_connected {
+                        Some(self.mouse_config.clone())
+                    } else {
+                        None
+                    };
+                    let m_btns = if self.mouse_connected {
+                        Some(self.mouse_buttons.to_vec())
+                    } else {
+                        None
+                    };
+                    let aud = Some(self.audio_profile_edit.clone());
                     if let Some(p) = self.config.find_profile_mut(&id) {
                         p.general = general;
                         p.key_travels = travels;
                         p.custom_rgb = rgb;
                         p.keymap = km;
                         p.advanced_keys = adv;
+                        if m_cfg.is_some() {
+                            p.mouse_config = m_cfg;
+                            p.mouse_buttons = m_btns;
+                        }
+                        p.audio = aud;
                         let name = p.name.clone();
                         self.save_config_and_sync();
-                        self.set_toast(true, format!("Perfil '{}' atualizado!", name));
+                        self.set_toast(
+                            true,
+                            format!("Perfil '{}' atualizado (Teclado + Mouse + Áudio)!", name),
+                        );
                     }
                 }
                 if let Some(id) = action_set_default {

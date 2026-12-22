@@ -1,9 +1,9 @@
-use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, CornerRadius, Rect, RichText, Sense, Vec2};
 
 use crate::app::theme::{
     card_frame, kpi_box, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, BORDER_SUBTLE,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    ACCENT_CYAN, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
+    TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;

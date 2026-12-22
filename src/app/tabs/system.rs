@@ -135,6 +135,42 @@ impl VirgoProApp {
                         );
                         ui.end_row();
 
+                        ui.label(RichText::new("Mouse HID").color(TEXT_MUTED));
+                        ui.label(
+                            RichText::new(if self.mouse_connected {
+                                format!(
+                                    "{} · {} · FW v{} ({} DPI)",
+                                    self.mouse_info.product_string,
+                                    self.mouse_info.connection_mode,
+                                    self.mouse_info.firmware_version,
+                                    self.mouse_config.active_dpi()
+                                )
+                            } else {
+                                self.mouse_status.clone()
+                            })
+                            .color(TEXT_SECONDARY),
+                        );
+                        ui.end_row();
+
+                        ui.label(RichText::new("Áudio L80").color(TEXT_MUTED));
+                        let l80_info = self
+                            .audio_snapshot
+                            .render_endpoints
+                            .iter()
+                            .find(|e| e.is_l80)
+                            .map(|e| {
+                                format!(
+                                    "{} ({} kHz / {}b · HW: {:?})",
+                                    e.name,
+                                    e.sample_rate_hz / 1000,
+                                    e.bits_per_sample,
+                                    e.hardware_controls
+                                )
+                            })
+                            .unwrap_or_else(|| "Fone L80 não detectado".to_string());
+                        ui.label(RichText::new(l80_info).color(TEXT_SECONDARY));
+                        ui.end_row();
+
                         ui.label(RichText::new("Config Local").color(TEXT_MUTED));
                         ui.label(
                             RichText::new(AppConfig::config_path().display().to_string())

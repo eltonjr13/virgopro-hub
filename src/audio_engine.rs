@@ -322,7 +322,7 @@ mod win_impl {
                 let Some(agc) = find_agc_interface(&dev) else {
                     return Err("Dispositivo não expõe Hardware AGC".to_string());
                 };
-                agc.SetEnabled(enabled, std::ptr::null())
+                agc.SetEnabled(enabled, None)
                     .map_err(|e| format!("Falha ao alterar Hardware AGC: {}", e))
             }
         }

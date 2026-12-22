@@ -11,8 +11,13 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
+use crate::audio_engine::{AudioProfileSettings, AudioSystemSnapshot};
 use crate::input_lab::InputLabState;
 use crate::layout::VIRGOPRO_KEYS;
+use crate::mouse_driver::MouseDeviceInfo;
+use crate::mouse_protocol::{
+    default_mouse_buttons, MouseBattery, MouseButtonBinding, MouseConfig,
+};
 use crate::profiles::{generate_id, normalize_exe_name, AppConfig, KeyboardProfile};
 use crate::protocol::{
     DeviceInfo, DksSegment, GeneralSettings, KeyTravelConfig, SocdPriority, TelemetryEvent,
@@ -33,8 +38,19 @@ pub(in crate::app) enum ActiveTab {
     AdvancedKeys,
     InputLab,
     Lighting,
+    Mouse,
+    Audio,
     Profiles,
     System,
+}
+
+impl ActiveTab {
+    fn shows_keyboard_canvas(self) -> bool {
+        matches!(
+            self,
+            Self::Magnetic | Self::AdvancedKeys | Self::InputLab | Self::Lighting
+        )
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,7 +141,7 @@ pub struct VirgoProApp {
     force_quit: bool,
     window_visible: bool,
 
-    // Connection & live device state
+    // Connection & live device state (Keyboard)
     pub(in crate::app) connected: bool,
     connection_status: String,
     pub(in crate::app) interface_label: String,
@@ -136,6 +152,19 @@ pub struct VirgoProApp {
     pub(in crate::app) default_keymap: Vec<u8>,
     pub(in crate::app) keymap: Vec<u8>,
     pub(in crate::app) advanced_keys: Vec<u8>,
+
+    // Live Mouse state (AJAZZ AJ139 V2 MC)
+    pub(in crate::app) mouse_connected: bool,
+    pub(in crate::app) mouse_status: String,
+    pub(in crate::app) mouse_info: MouseDeviceInfo,
+    pub(in crate::app) mouse_battery: Option<MouseBattery>,
+    pub(in crate::app) mouse_config: MouseConfig,
+    pub(in crate::app) mouse_buttons: [MouseButtonBinding; 8],
+
+    // Live Audio state (Windows Core Audio / L80 Headset / Noisy Cube)
+    pub(in crate::app) audio_snapshot: AudioSystemSnapshot,
+    pub(in crate::app) audio_profile_edit: AudioProfileSettings,
+    audio_fast_poll_active: bool,
 
     // UI state
     pub(in crate::app) active_tab: ActiveTab,
@@ -220,6 +249,8 @@ impl VirgoProApp {
         });
 
         let _ = cmd_tx.send(WorkerCmd::Connect);
+        let _ = cmd_tx.send(WorkerCmd::MouseConnect);
+        let _ = cmd_tx.send(WorkerCmd::AudioRefresh);
 
         let mut selected = HashSet::new();
         selected.insert(17); // W selected by default
@@ -246,6 +277,20 @@ impl VirgoProApp {
             default_keymap: Vec::new(),
             keymap: Vec::new(),
             advanced_keys: Vec::new(),
+            mouse_connected: false,
+            mouse_status: "Procurando mouse AJAZZ AJ139 V2 MC...".to_string(),
+            mouse_info: MouseDeviceInfo {
+                connection_mode: "Offline".to_string(),
+                firmware_version: "0.0.0".to_string(),
+                product_string: "AJAZZ AJ139 V2 MC".to_string(),
+                online: false,
+            },
+            mouse_battery: None,
+            mouse_config: MouseConfig::default(),
+            mouse_buttons: default_mouse_buttons(),
+            audio_snapshot: AudioSystemSnapshot::default(),
+            audio_profile_edit: AudioProfileSettings::default(),
+            audio_fast_poll_active: false,
             active_tab: ActiveTab::Magnetic,
             kb_view_mode: KeyboardViewMode::Actuation,
             selected_keys: selected,
@@ -461,6 +506,17 @@ impl VirgoProApp {
             if let Some(ref adv) = prof.advanced_keys {
                 self.advanced_keys = adv.clone();
             }
+            if let Some(ref mcfg) = prof.mouse_config {
+                self.mouse_config = mcfg.clone();
+            }
+            if let Some(ref mbtns) = prof.mouse_buttons {
+                if mbtns.len() == 8 {
+                    self.mouse_buttons.copy_from_slice(mbtns);
+                }
+            }
+            if let Some(ref aud) = prof.audio {
+                self.audio_profile_edit = aud.clone();
+            }
             self.sync_editor_from_selection();
             self.save_config_and_sync();
             let _ = self.cmd_tx.send(WorkerCmd::ApplyProfile(prof));
@@ -491,6 +547,17 @@ impl VirgoProApp {
             } else {
                 Some(self.advanced_keys.clone())
             },
+            mouse_config: if self.mouse_connected {
+                Some(self.mouse_config.clone())
+            } else {
+                None
+            },
+            mouse_buttons: if self.mouse_connected {
+                Some(self.mouse_buttons.to_vec())
+            } else {
+                None
+            },
+            audio: Some(self.audio_profile_edit.clone()),
         };
         let new_id = prof.id.clone();
         self.config.profiles.push(prof);
@@ -504,7 +571,7 @@ impl VirgoProApp {
         self.save_config_and_sync();
         self.set_toast(
             true,
-            format!("Perfil '{}' salvo do estado atual.", final_name),
+            format!("Perfil '{}' salvo (Teclado + Mouse + Áudio).", final_name),
         );
     }
 
@@ -592,6 +659,37 @@ impl VirgoProApp {
                     }
                     ctx.request_repaint();
                 }
+                WorkerEvent::MouseConnected {
+                    info,
+                    battery,
+                    config,
+                    buttons,
+                } => {
+                    self.mouse_connected = true;
+                    self.mouse_status = format!("{} · FW v{}", info.connection_mode, info.firmware_version);
+                    self.mouse_info = info;
+                    self.mouse_battery = battery;
+                    self.mouse_config = config;
+                    self.mouse_buttons = buttons;
+                    self.set_toast(true, "Mouse AJAZZ AJ139 V2 MC sincronizado!");
+                }
+                WorkerEvent::MouseDisconnected(reason) => {
+                    self.mouse_connected = false;
+                    self.mouse_battery = None;
+                    self.mouse_status = reason;
+                }
+                WorkerEvent::MouseBatteryUpdated(bat) => {
+                    self.mouse_battery = Some(bat);
+                }
+                WorkerEvent::MouseConfigSynced(cfg) => {
+                    self.mouse_config = cfg;
+                }
+                WorkerEvent::MouseButtonsSynced(btns) => {
+                    self.mouse_buttons = btns;
+                }
+                WorkerEvent::AudioUpdated(snap) => {
+                    self.audio_snapshot = snap;
+                }
                 WorkerEvent::ActiveAppChanged(app) => {
                     let norm = normalize_exe_name(&app.exe_name);
                     if !norm.is_empty() && norm != "virgopro-hub.exe" {
@@ -612,6 +710,9 @@ impl VirgoProApp {
                     custom_rgb,
                     keymap,
                     advanced_keys,
+                    mouse_config,
+                    mouse_buttons,
+                    audio,
                 } => {
                     self.config.active_profile_id = Some(profile_id);
                     self.general = general;
@@ -627,6 +728,15 @@ impl VirgoProApp {
                     }
                     if let Some(adv) = advanced_keys {
                         self.advanced_keys = adv;
+                    }
+                    if let Some(mcfg) = mouse_config {
+                        self.mouse_config = mcfg;
+                    }
+                    if let Some(mbtns) = mouse_buttons {
+                        self.mouse_buttons = mbtns;
+                    }
+                    if let Some(aud) = audio {
+                        self.audio_profile_edit = aud;
                     }
                     self.sync_editor_from_selection();
                     self.refresh_tray();
@@ -713,7 +823,7 @@ impl VirgoProApp {
                         .color(TEXT_PRIMARY),
                 );
                 ui.label(
-                    RichText::new("HALL EFFECT SUITE")
+                    RichText::new("MULTI-DEVICE SUITE")
                         .size(9.5)
                         .monospace()
                         .color(ACCENT_CYAN),
@@ -721,9 +831,9 @@ impl VirgoProApp {
             });
         });
 
-        ui.add_space(16.0);
+        ui.add_space(12.0);
         ui.label(
-            RichText::new("NAVEGAÇÃO")
+            RichText::new("PERIFÉRICOS & HUB")
                 .size(10.0)
                 .strong()
                 .color(TEXT_MUTED),
@@ -735,13 +845,15 @@ impl VirgoProApp {
             (ActiveTab::AdvancedKeys, "🎯", "Avançado", "DKS · MT · TGL · SOCD"),
             (ActiveTab::InputLab, "📊", "Input Lab", "Curva Hall & Strafe"),
             (ActiveTab::Lighting, "🌈", "Iluminação", "19 Modos & Por Tecla"),
-            (ActiveTab::Profiles, "🔄", "Perfis", "Auto-Switch por Jogo"),
+            (ActiveTab::Mouse, "🖱", "Mouse", "AJ139 V2 MC · DPI/Sensor"),
+            (ActiveTab::Audio, "🎧", "Fone & Áudio", "L80 · Mixer · AGC · VU"),
+            (ActiveTab::Profiles, "🔄", "Perfis", "Auto-Switch Unificado"),
             (ActiveTab::System, "⚙️", "Sistema", "Hardware & Diagnóstico"),
         ];
 
         for (tab, icon, title, subtitle) in nav_items {
             let selected = self.active_tab == tab;
-            let desired = Vec2::new(ui.available_width(), 48.0);
+            let desired = Vec2::new(ui.available_width(), 44.0);
             let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
             let painter = ui.painter_at(rect);
 
@@ -762,8 +874,8 @@ impl VirgoProApp {
 
             if selected {
                 let pill = Rect::from_min_max(
-                    Pos2::new(rect.min.x + 2.0, rect.min.y + 10.0),
-                    Pos2::new(rect.min.x + 5.5, rect.max.y - 10.0),
+                    Pos2::new(rect.min.x + 2.0, rect.min.y + 8.0),
+                    Pos2::new(rect.min.x + 5.5, rect.max.y - 8.0),
                 );
                 painter.rect_filled(pill, CornerRadius::same(2), ACCENT_CYAN);
             }
@@ -772,62 +884,135 @@ impl VirgoProApp {
                 Pos2::new(rect.min.x + 18.0, rect.center().y),
                 egui::Align2::CENTER_CENTER,
                 icon,
-                egui::FontId::proportional(16.0),
+                egui::FontId::proportional(15.0),
                 if selected { ACCENT_CYAN } else { TEXT_SECONDARY },
             );
             painter.text(
-                Pos2::new(rect.min.x + 36.0, rect.min.y + 16.0),
+                Pos2::new(rect.min.x + 36.0, rect.min.y + 14.0),
                 egui::Align2::LEFT_CENTER,
                 title,
-                egui::FontId::proportional(13.5),
+                egui::FontId::proportional(13.0),
                 if selected { TEXT_PRIMARY } else { TEXT_SECONDARY },
             );
             painter.text(
-                Pos2::new(rect.min.x + 36.0, rect.min.y + 33.0),
+                Pos2::new(rect.min.x + 36.0, rect.min.y + 30.0),
                 egui::Align2::LEFT_CENTER,
                 subtitle,
-                egui::FontId::proportional(10.5),
+                egui::FontId::proportional(10.0),
                 TEXT_MUTED,
             );
 
             if resp.clicked() {
                 self.active_tab = tab;
             }
-            ui.add_space(3.0);
+            ui.add_space(2.0);
         }
 
-        // Bottom hardware card pinned at bottom of sidebar
+        // Bottom multi-device hardware status card pinned at bottom of sidebar
         ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
             ui.add_space(4.0);
             egui::Frame::new()
                 .fill(BG_SURFACE)
                 .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
                 .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::same(12))
+                .inner_margin(Margin::same(10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
+
+                    // Keyboard line
                     ui.horizontal(|ui| {
-                        let dot_col = if self.connected { ACCENT_EMERALD } else { ACCENT_AMBER };
+                        let col = if self.connected { ACCENT_EMERALD } else { ACCENT_AMBER };
                         ui.label(
-                            RichText::new(if self.connected { "● CONECTADO" } else { "○ OFFLINE" })
-                                .size(10.5)
-                                .strong()
-                                .color(dot_col),
+                            RichText::new(if self.connected { "●" } else { "○" })
+                                .size(10.0)
+                                .color(col),
                         );
+                        ui.label(RichText::new("Virgo Pro").size(11.0).strong().color(TEXT_PRIMARY));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.label(
+                                RichText::new(if self.connected {
+                                    format!("v{}", self.device_info.firmware_version)
+                                } else {
+                                    "Offline".to_string()
+                                })
+                                .size(10.0)
+                                .monospace()
+                                .color(TEXT_MUTED),
+                            );
+                        });
                     });
-                    ui.label(
-                        RichText::new(&self.connection_status)
-                            .size(11.0)
-                            .color(TEXT_SECONDARY),
-                    );
+
+                    // Mouse line
+                    ui.horizontal(|ui| {
+                        let col = if self.mouse_connected { ACCENT_EMERALD } else { ACCENT_AMBER };
+                        ui.label(
+                            RichText::new(if self.mouse_connected { "●" } else { "○" })
+                                .size(10.0)
+                                .color(col),
+                        );
+                        ui.label(RichText::new("AJ139 V2").size(11.0).strong().color(TEXT_PRIMARY));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let badge = if self.mouse_connected {
+                                match self.mouse_battery {
+                                    Some(b) if b.charging => format!("⚡{}%", b.percent),
+                                    Some(b) => format!("{}%", b.percent),
+                                    None => "2.4G".to_string(),
+                                }
+                            } else {
+                                "Offline".to_string()
+                            };
+                            ui.label(
+                                RichText::new(badge)
+                                    .size(10.0)
+                                    .monospace()
+                                    .color(if self.mouse_connected { ACCENT_CYAN } else { TEXT_MUTED }),
+                            );
+                        });
+                    });
+
+                    // Headset L80 line
+                    let l80_ep = self
+                        .audio_snapshot
+                        .render_endpoints
+                        .iter()
+                        .find(|e| e.is_l80);
+                    ui.horizontal(|ui| {
+                        let col = if l80_ep.is_some() { ACCENT_EMERALD } else { ACCENT_AMBER };
+                        ui.label(
+                            RichText::new(if l80_ep.is_some() { "●" } else { "○" })
+                                .size(10.0)
+                                .color(col),
+                        );
+                        ui.label(RichText::new("Fone L80").size(11.0).strong().color(TEXT_PRIMARY));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let badge = match l80_ep {
+                                Some(ep) if ep.muted => "Mudo".to_string(),
+                                Some(ep) => format!("{:.0}%", ep.volume_percent),
+                                None => "Offline".to_string(),
+                            };
+                            ui.label(
+                                RichText::new(badge)
+                                    .size(10.0)
+                                    .monospace()
+                                    .color(if l80_ep.is_some() { ACCENT_VIOLET } else { TEXT_MUTED }),
+                            );
+                        });
+                    });
+
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if !self.connected {
-                            if ui.small_button("🔌 Reconectar").clicked() {
-                                let _ = self.cmd_tx.send(WorkerCmd::Connect);
-                            }
-                        } else if ui.small_button("↻ Sincronizar").clicked() {
-                            let _ = self.cmd_tx.send(WorkerCmd::RefreshAll);
+                        if ui.small_button("↻ Sync").on_hover_text("Sincronizar todos os periféricos").clicked() {
+                            let _ = self.cmd_tx.send(if self.connected {
+                                WorkerCmd::RefreshAll
+                            } else {
+                                WorkerCmd::Connect
+                            });
+                            let _ = self.cmd_tx.send(if self.mouse_connected {
+                                WorkerCmd::MouseRefresh
+                            } else {
+                                WorkerCmd::MouseConnect
+                            });
+                            let _ = self.cmd_tx.send(WorkerCmd::AudioRefresh);
                         }
                         if ui.small_button("📥 Bandeja").clicked() {
                             self.window_visible = false;
@@ -845,7 +1030,9 @@ impl VirgoProApp {
                 ActiveTab::AdvancedKeys => ("Teclas Avançadas", "DKS · MT · TGL · SOCD", ACCENT_VIOLET),
                 ActiveTab::InputLab => ("Input Lab & Telemetria", "TEMPO REAL", ACCENT_EMERALD),
                 ActiveTab::Lighting => ("Iluminação RGB", "19 MODOS + CUSTOM", ACCENT_ROSE),
-                ActiveTab::Profiles => ("Perfis & Auto-Switch", "DAEMON ATIVO", ACCENT_CYAN),
+                ActiveTab::Mouse => ("Mouse AJAZZ AJ139 V2 MC", "2.4G · 26K DPI · PRO", ACCENT_CYAN),
+                ActiveTab::Audio => ("Fone L80 & Central de Áudio", "WASAPI · AGC · MIXER", ACCENT_VIOLET),
+                ActiveTab::Profiles => ("Perfis & Auto-Switch", "MULTI-DISPOSITIVO", ACCENT_EMERALD),
                 ActiveTab::System => ("Sistema & Hardware", "DIAGNÓSTICO", TEXT_SECONDARY),
             };
 
@@ -898,8 +1085,19 @@ impl eframe::App for VirgoProApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.process_events(ctx);
 
+        let want_audio_fast = self.active_tab == ActiveTab::Audio;
+        if want_audio_fast != self.audio_fast_poll_active {
+            self.audio_fast_poll_active = want_audio_fast;
+            let _ = self.cmd_tx.send(WorkerCmd::AudioSetFastPoll(want_audio_fast));
+            if want_audio_fast {
+                let _ = self.cmd_tx.send(WorkerCmd::AudioRefresh);
+            }
+        }
+
         if self.live_test_active || self.calibration_active {
             ctx.request_repaint_after(Duration::from_millis(16));
+        } else if self.audio_fast_poll_active {
+            ctx.request_repaint_after(Duration::from_millis(100));
         } else {
             ctx.request_repaint_after(Duration::from_millis(250));
         }
@@ -975,14 +1173,18 @@ impl eframe::App for VirgoProApp {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.render_workspace_header(ui);
                     ui.add_space(12.0);
-                    self.render_keyboard_canvas(ui);
-                    ui.add_space(14.0);
+                    if self.active_tab.shows_keyboard_canvas() {
+                        self.render_keyboard_canvas(ui);
+                        ui.add_space(14.0);
+                    }
 
                     match self.active_tab {
                         ActiveTab::Magnetic => self.render_magnetic_tab(ui),
                         ActiveTab::AdvancedKeys => self.render_advanced_keys_tab(ui),
                         ActiveTab::InputLab => self.render_input_lab_tab(ui),
                         ActiveTab::Lighting => self.render_lighting_tab(ui),
+                        ActiveTab::Mouse => self.render_mouse_tab(ui),
+                        ActiveTab::Audio => self.render_audio_tab(ui),
                         ActiveTab::Profiles => self.render_profiles_tab(ui),
                         ActiveTab::System => self.render_system_tab(ui),
                     }

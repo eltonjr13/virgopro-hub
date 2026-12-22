@@ -454,4 +454,13 @@ mod tests {
         assert_eq!(parsed.sleep_minutes(), 5);
         assert!(!parsed.move_to_wake());
     }
+
+    #[test]
+    fn uninitialized_flash_buttons_fallback_to_factory_defaults() {
+        let mut raw = [0xFFu8; AJAZZ_REPORT_SIZE];
+        raw[0] = 0xAA;
+        raw[1] = 0x08;
+        let parsed = parse_buttons_response(&raw);
+        assert_eq!(parsed, default_mouse_buttons());
+    }
 }
