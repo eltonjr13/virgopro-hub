@@ -1,8 +1,8 @@
 use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, ACCENT, ACCENT_ROSE,
-    BORDER_ACTIVE, TEXT_MUTED, TEXT_SECONDARY,
+    card_frame, pill_badge, primary_button, section_header, ACCENT, ACCENT_ROSE, BORDER_ACTIVE,
+    TEXT_MUTED, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;
@@ -32,11 +32,7 @@ impl VirgoProApp {
             // Left: Lighting modes grid
             card_frame().show(&mut cols[0], |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    section_header(
-                        ui,
-                        "Efeito de luz",
-                        "Veja a prévia no teclado.",
-                    );
+                    section_header(ui, "Efeito de luz", "Veja a prévia no teclado.");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         pill_badge(ui, cur_mode.name, ACCENT_ROSE);
                     });
@@ -144,11 +140,7 @@ impl VirgoProApp {
                     }
 
                     ui.separator();
-                    ui.label(
-                        RichText::new("Cor por tecla")
-                            .strong()
-                            .color(ACCENT),
-                    );
+                    ui.label(RichText::new("Cor por tecla").strong().color(ACCENT));
                     ui.label(
                         RichText::new("Aplicar uma cor ativa o modo personalizado.")
                             .size(11.5)
@@ -167,10 +159,7 @@ impl VirgoProApp {
                     if primary_button(
                         ui,
                         !self.selected_keys.is_empty(),
-                        &format!(
-                            "Aplicar à seleção ({})",
-                            self.selected_keys.len()
-                        ),
+                        &format!("Aplicar à seleção ({})", self.selected_keys.len()),
                     )
                     .clicked()
                     {
@@ -206,7 +195,12 @@ fn color_swatch(ui: &mut egui::Ui, rgb: [u8; 3], tooltip: &str) -> egui::Respons
     } else {
         Stroke::new(1.0_f32, BORDER_ACTIVE)
     };
-    ui.painter()
-        .rect(rect, CornerRadius::same(5), c, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(5),
+        c,
+        stroke,
+        egui::StrokeKind::Inside,
+    );
     resp.on_hover_text(tooltip)
 }

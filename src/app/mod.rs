@@ -1,7 +1,7 @@
+mod keyboard;
 mod models;
 mod shell;
 mod studio;
-mod keyboard;
 mod switch_viz;
 mod tabs;
 mod theme;
@@ -12,15 +12,13 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self,Pos2};
+use eframe::egui::{self, Pos2};
 
 use crate::audio_engine::{AudioProfileSettings, AudioSystemSnapshot};
 use crate::input_lab::InputLabState;
 use crate::layout::VIRGOPRO_KEYS;
 use crate::mouse_driver::MouseDeviceInfo;
-use crate::mouse_protocol::{
-    default_mouse_buttons, MouseBattery, MouseButtonBinding, MouseConfig,
-};
+use crate::mouse_protocol::{default_mouse_buttons, MouseBattery, MouseButtonBinding, MouseConfig};
 use crate::profiles::{generate_id, normalize_exe_name, AppConfig, KeyboardProfile};
 use crate::protocol::{
     DeviceInfo, DksSegment, GeneralSettings, KeyTravelConfig, SocdPriority, TelemetryEvent,
@@ -261,9 +259,23 @@ impl VirgoProApp {
             .map(|p| p.id.clone())
             .unwrap_or_default();
 
-        Self::with_state(config, tray, cmd_tx, evt_rx, selected, default_new_rule_prof)
+        Self::with_state(
+            config,
+            tray,
+            cmd_tx,
+            evt_rx,
+            selected,
+            default_new_rule_prof,
+        )
     }
-    fn with_state(config:AppConfig,tray:Option<SystemTrayController>,cmd_tx:Sender<WorkerCmd>,evt_rx:Receiver<WorkerEvent>,selected:HashSet<u8>,default_new_rule_prof:String)->Self {
+    fn with_state(
+        config: AppConfig,
+        tray: Option<SystemTrayController>,
+        cmd_tx: Sender<WorkerCmd>,
+        evt_rx: Receiver<WorkerEvent>,
+        selected: HashSet<u8>,
+        default_new_rule_prof: String,
+    ) -> Self {
         Self {
             cmd_tx,
             evt_rx,
@@ -595,7 +607,8 @@ impl VirgoProApp {
                 } => {
                     self.connected = true;
                     self.interface_label = interface_label;
-                    self.connection_status = format!("FW v{} · {} teclas", info.firmware_version, info.key_size);
+                    self.connection_status =
+                        format!("FW v{} · {} teclas", info.firmware_version, info.key_size);
                     self.dks_low_mm = info.pr_min_mm().max(0.5);
                     self.dks_high_mm = (info.pr_max_mm() - 0.3).max(self.dks_low_mm + 0.5);
                     self.input_lab.trigger_threshold_mm = info.pr_min_mm().max(0.5);
@@ -670,7 +683,8 @@ impl VirgoProApp {
                     buttons,
                 } => {
                     self.mouse_connected = true;
-                    self.mouse_status = format!("{} · FW v{}", info.connection_mode, info.firmware_version);
+                    self.mouse_status =
+                        format!("{} · FW v{}", info.connection_mode, info.firmware_version);
                     self.mouse_info = info;
                     self.mouse_battery = battery;
                     self.mouse_config = config;
@@ -792,7 +806,6 @@ impl VirgoProApp {
             }
         }
     }
-
 }
 
 impl eframe::App for VirgoProApp {
@@ -802,7 +815,9 @@ impl eframe::App for VirgoProApp {
         let want_audio_fast = self.active_tab == ActiveTab::Audio;
         if want_audio_fast != self.audio_fast_poll_active {
             self.audio_fast_poll_active = want_audio_fast;
-            let _ = self.cmd_tx.send(WorkerCmd::AudioSetFastPoll(want_audio_fast));
+            let _ = self
+                .cmd_tx
+                .send(WorkerCmd::AudioSetFastPoll(want_audio_fast));
             if want_audio_fast {
                 let _ = self.cmd_tx.send(WorkerCmd::AudioRefresh);
             }

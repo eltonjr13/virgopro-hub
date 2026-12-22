@@ -1,9 +1,9 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_DEEP, BORDER_SUBTLE, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
+    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT, ACCENT_AMBER,
+    ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_DEEP, BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY,
+    TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::{AdvancedSubMode, DksRowPreset, VirgoProApp};
@@ -20,11 +20,7 @@ impl VirgoProApp {
         ui.columns(2, |cols| {
             // Left: Mode switcher + DKS / MT / TGL / SOCD / RS builder
             card_frame().show(&mut cols[0], |ui| {
-                section_header(
-                    ui,
-                    "Ação da tecla",
-                    "As ações ficam salvas no teclado.",
-                );
+                section_header(ui, "Ação da tecla", "As ações ficam salvas no teclado.");
 
                 ui.horizontal_wrapped(|ui| {
                     let modes = [
@@ -57,11 +53,7 @@ impl VirgoProApp {
             // Right: Active advanced bindings inventory
             card_frame().show(&mut cols[1], |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    section_header(
-                        ui,
-                        "Ações salvas",
-                        "Excluir restaura a função original.",
-                    );
+                    section_header(ui, "Ações salvas", "Excluir restaura a função original.");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         pill_badge(ui, &format!("{} ativas", entries.len()), ACCENT_VIOLET);
                     });
@@ -70,8 +62,10 @@ impl VirgoProApp {
                 if entries.is_empty() {
                     sub_card_frame(false).show(ui, |ui| {
                         ui.label(
-                            RichText::new("Nenhuma ação salva. Selecione uma tecla e escolha uma função.")
-                                .color(TEXT_MUTED),
+                            RichText::new(
+                                "Nenhuma ação salva. Selecione uma tecla e escolha uma função.",
+                            )
+                            .color(TEXT_MUTED),
                         );
                     });
                 } else {
@@ -160,8 +154,14 @@ impl VirgoProApp {
                                     ui.horizontal_wrapped(|ui| {
                                         pill_badge(ui, tag, col);
                                         ui.vertical(|ui| {
-                                            ui.label(RichText::new(title).strong().color(TEXT_PRIMARY));
-                                            ui.label(RichText::new(detail).size(11.5).color(TEXT_SECONDARY));
+                                            ui.label(
+                                                RichText::new(title).strong().color(TEXT_PRIMARY),
+                                            );
+                                            ui.label(
+                                                RichText::new(detail)
+                                                    .size(11.5)
+                                                    .color(TEXT_SECONDARY),
+                                            );
                                         });
                                         ui.with_layout(
                                             egui::Layout::right_to_left(egui::Align::Center),
@@ -253,7 +253,11 @@ impl VirgoProApp {
 
         for row_idx in 0..4 {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("#{}", row_idx + 1)).monospace().color(TEXT_MUTED));
+                ui.label(
+                    RichText::new(format!("#{}", row_idx + 1))
+                        .monospace()
+                        .color(TEXT_MUTED),
+                );
                 let cur_label = self.dks_row_keys[row_idx]
                     .map(key_label)
                     .unwrap_or_else(|| "—".to_string());
@@ -297,7 +301,7 @@ impl VirgoProApp {
             let low_m = (self.dks_low_mm / step_mm).round() as u16;
             let high_m = (self.dks_high_mm / step_mm).round() as u16;
             let mut rows: [DksRow; 4] = Default::default();
-            for (i,row) in rows.iter_mut().enumerate() {
+            for (i, row) in rows.iter_mut().enumerate() {
                 if let Some(k_idx) = self.dks_row_keys[i] {
                     let segs = self.dks_row_presets[i].to_segments();
                     if !segs.is_empty() {
@@ -346,14 +350,16 @@ impl VirgoProApp {
         ];
         let left = rect.min.x + 52.0;
         let right = rect.max.x - 32.0;
-        let col_x = |stage: u8| -> f32 {
-            left + (stage.min(3) as f32 / 3.0) * (right - left).max(1.0)
-        };
+        let col_x =
+            |stage: u8| -> f32 { left + (stage.min(3) as f32 / 3.0) * (right - left).max(1.0) };
 
         for (s, lbl) in stage_labels.iter().enumerate() {
             let x = col_x(s as u8);
             p.line_segment(
-                [Pos2::new(x, rect.min.y + 18.0), Pos2::new(x, rect.max.y - 6.0)],
+                [
+                    Pos2::new(x, rect.min.y + 18.0),
+                    Pos2::new(x, rect.max.y - 6.0),
+                ],
                 Stroke::new(0.8_f32, BORDER_SUBTLE),
             );
             p.text(
@@ -366,7 +372,7 @@ impl VirgoProApp {
         }
 
         let colors = [ACCENT, ACCENT_VIOLET, ACCENT_EMERALD, ACCENT_AMBER];
-        for (row_idx,&col) in colors.iter().enumerate() {
+        for (row_idx, &col) in colors.iter().enumerate() {
             let y = rect.min.y + 27.0 + row_idx as f32 * 16.0;
             let k_lbl = self.dks_row_keys[row_idx]
                 .map(key_label)
@@ -387,7 +393,7 @@ impl VirgoProApp {
                 for seg in self.dks_row_presets[row_idx].to_segments() {
                     let x0 = col_x(seg.start_stage);
                     let x1 = col_x(seg.end_stage);
-                    
+
                     if seg.start_stage == seg.end_stage {
                         p.circle_filled(Pos2::new(x0, y), 4.5, col);
                     } else {
@@ -596,9 +602,8 @@ impl VirgoProApp {
 
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
-            let can_save = self.connected
-                && !self.keymap.is_empty()
-                && self.socd_key1 != self.socd_key2;
+            let can_save =
+                self.connected && !self.keymap.is_empty() && self.socd_key1 != self.socd_key2;
             if primary_button(ui, can_save, "Salvar Par no Teclado").clicked() {
                 self.add_socd_or_rs_binding(
                     existing.to_vec(),

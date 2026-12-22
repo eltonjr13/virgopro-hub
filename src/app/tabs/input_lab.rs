@@ -1,7 +1,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    card_frame, kpi_box, pill_badge, primary_button, section_header, ACCENT_AMBER, ACCENT,
+    card_frame, kpi_box, pill_badge, primary_button, section_header, ACCENT, ACCENT_AMBER,
     ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET_SOFT, BG_DEEP, BORDER_SUBTLE, TEXT_MUTED,
 };
 use crate::app::VirgoProApp;
@@ -25,13 +25,7 @@ impl VirgoProApp {
                         self.toggle_live_test(false);
                     }
                     pill_badge(ui, "Ao vivo", ACCENT_EMERALD);
-                } else if primary_button(
-                    ui,
-                    self.connected,
-                    "Iniciar captura",
-                )
-                .clicked()
-                {
+                } else if primary_button(ui, self.connected, "Iniciar captura").clicked() {
                     self.toggle_live_test(true);
                 }
 

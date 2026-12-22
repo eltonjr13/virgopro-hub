@@ -5,7 +5,7 @@ fn preview(){
 for tab in [ActiveTab::Magnetic,ActiveTab::Mouse,ActiveTab::Audio,ActiveTab::Lighting,ActiveTab::AdvancedKeys,ActiveTab::InputLab,ActiveTab::Profiles,ActiveTab::System]{
 let ctx=egui::Context::default(); apply_theme(&ctx);
 let mut app=VirgoProApp::with_state(Default::default(),None,mpsc::channel().0,mpsc::channel().1,HashSet::from([17]),String::new());
-app.active_tab=tab;
+app.active_tab=tab;app.studio.show_mic=true;
 app.audio_snapshot.render_endpoints.push(crate::audio_engine::AudioEndpointSnapshot{id:"l80".into(),name:"Alto-falantes (L80)".into(),is_capture:false,is_default:true,is_l80:true,volume_percent:68.,muted:false,channel_count:2,left_percent:68.,right_percent:68.,peak_level:0.56,sample_rate_hz:48000,bits_per_sample:16,hardware_controls:vec![],hardware_agc:Some(true)});
 app.connected=true;app.mouse_connected=true;
 app.mouse_status="USB".into();app.mouse_info.online=true;

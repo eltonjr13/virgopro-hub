@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use eframe::egui::{self, RichText};
 
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_PRIMARY,
+    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT, ACCENT_AMBER,
+    ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_PRIMARY,
 };
 use crate::app::VirgoProApp;
 use crate::profiles::{generate_id, normalize_exe_name, AppConfig, AutoSwitchRule};

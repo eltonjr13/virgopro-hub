@@ -1,7 +1,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 
 use crate::app::theme::{
-    ACCENT_AMBER, ACCENT, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, BG_DEEP,
+    ACCENT, ACCENT_AMBER, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_VIOLET_SOFT, BG_DEEP,
     BORDER_SUBTLE, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 
@@ -75,9 +75,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
     let travel_top = rect.min.y + 56.0;
     let travel_bot = rect.max.y - 54.0;
     let travel_span = (travel_bot - travel_top).max(40.0);
-    let y_for_mm = |mm: f32| -> f32 {
-        travel_top + (mm / max_mm).clamp(0.0, 1.0) * travel_span
-    };
+    let y_for_mm = |mm: f32| -> f32 { travel_top + (mm / max_mm).clamp(0.0, 1.0) * travel_span };
 
     let switch_cx = rect.min.x + rect.width() * 0.36;
     let ruler_x = rect.min.x + rect.width() * 0.66;
@@ -87,7 +85,11 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
         Pos2::new(switch_cx - 64.0, travel_bot + 16.0),
         Pos2::new(switch_cx + 64.0, travel_bot + 28.0),
     );
-    painter.rect_filled(pcb_rect, CornerRadius::same(3), Color32::from_rgb(16, 42, 34));
+    painter.rect_filled(
+        pcb_rect,
+        CornerRadius::same(3),
+        Color32::from_rgb(16, 42, 34),
+    );
     painter.rect_stroke(
         pcb_rect,
         CornerRadius::same(3),
@@ -106,7 +108,11 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
         Color32::from_rgba_unmultiplied(191, 246, 83, 45)
     };
     painter.circle_filled(hall_rect.center(), 18.0 + frac * 8.0, hall_glow);
-    painter.rect_filled(hall_rect, CornerRadius::same(2), Color32::from_rgb(28, 34, 48));
+    painter.rect_filled(
+        hall_rect,
+        CornerRadius::same(2),
+        Color32::from_rgb(28, 34, 48),
+    );
     painter.rect_stroke(
         hall_rect,
         CornerRadius::same(2),
@@ -138,7 +144,11 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
         Pos2::new(switch_cx - 34.0, travel_top + 14.0),
         Pos2::new(switch_cx + 34.0, travel_bot + 10.0),
     );
-    painter.rect_filled(cavity_rect, CornerRadius::same(4), Color32::from_rgb(16, 17, 19));
+    painter.rect_filled(
+        cavity_rect,
+        CornerRadius::same(4),
+        Color32::from_rgb(16, 17, 19),
+    );
 
     // 3. Animated stem + keycap + compressing spring + magnet
     let stem_offset = frac * (travel_span * 0.62);
@@ -153,14 +163,7 @@ pub fn render_magnetic_switch_visualizer(ui: &mut egui::Ui, p: &SwitchVizParams<
         cap_rect,
         CornerRadius::same(6),
         Color32::from_rgb(49, 52, 58),
-        Stroke::new(
-            1.4_f32,
-            if actuated {
-                ACCENT_EMERALD
-            } else {
-                ACCENT
-            },
-        ),
+        Stroke::new(1.4_f32, if actuated { ACCENT_EMERALD } else { ACCENT }),
         egui::StrokeKind::Inside,
     );
     painter.text(

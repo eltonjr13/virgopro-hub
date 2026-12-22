@@ -2,8 +2,8 @@ use eframe::egui::{self, RichText};
 
 use crate::app::switch_viz::{render_magnetic_switch_visualizer, SwitchVizParams};
 use crate::app::theme::{
-    card_frame, primary_button, section_header, ACCENT, ACCENT_AMBER,
-    ACCENT_EMERALD, ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_SECONDARY,
+    card_frame, primary_button, section_header, ACCENT, ACCENT_AMBER, ACCENT_EMERALD,
+    ACCENT_VIOLET_SOFT, TEXT_MUTED, TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;

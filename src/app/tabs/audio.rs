@@ -1,9 +1,9 @@
 use eframe::egui::{self, CornerRadius, Rect, RichText, Sense, Vec2};
 
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED,
-    TEXT_PRIMARY, TEXT_SECONDARY,
+    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT, ACCENT_AMBER,
+    ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, BG_SURFACE_ALT, TEXT_MUTED, TEXT_PRIMARY,
+    TEXT_SECONDARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;
@@ -11,72 +11,59 @@ use crate::audio_engine::AudioEndpointSnapshot;
 
 impl VirgoProApp {
     pub(in crate::app) fn render_audio_tab(&mut self, ui: &mut egui::Ui) {
+        let renders = self.audio_snapshot.render_endpoints.clone();
+        let captures = self.audio_snapshot.capture_endpoints.clone();
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.studio.show_mic, false, "Fone e saídas");
+            ui.selectable_value(&mut self.studio.show_mic, true, "Microfones");
+        });
+        let mic = self.studio.show_mic;
+        let endpoints = if mic { &captures } else { &renders };
+        let target = endpoints
+            .iter()
+            .find(|e| {
+                if mic {
+                    e.name.to_lowercase().contains("noisy")
+                } else {
+                    e.is_l80
+                }
+            })
+            .or_else(|| endpoints.iter().find(|e| e.is_default))
+            .or_else(|| endpoints.first());
         ui.columns(2,|cols|{
-            crate::app::models::device_view(&mut cols[0],&mut self.studio.headset,&mut self.studio.cache,None);
+            let angle=if mic{&mut self.studio.mic}else{&mut self.studio.headset};
+            crate::app::models::device_view(&mut cols[0],angle,&mut self.studio.cache,mic,None);
             card_frame().show(&mut cols[1],|ui|{
                 ui.set_min_height(237.);
-                let outputs=&self.audio_snapshot.render_endpoints;
-                let target=outputs.iter().find(|e|e.is_l80).or_else(||outputs.iter().find(|e|e.is_default)).or_else(||outputs.first());
+                ui.set_min_width(ui.available_width());
                 ui.horizontal(|ui|{
-                    section_header(ui,if target.is_some_and(|ep|ep.is_l80){"Headset L80"}else{"Saída de áudio"},"");
+                    section_header(ui,if mic{"Microfone"}else if target.is_some_and(|ep|ep.is_l80){"Headset L80"}else{"Saída de áudio"},"");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                         if ui.button("Atualizar").clicked(){let _=self.cmd_tx.send(WorkerCmd::AudioRefresh);}
                     });
                 });
                 if let Some(ep)=target{
                     self.render_endpoint_card(ui,ep);
-                    if ep.is_l80{ui.label(RichText::new("O receptor do L80 não informa a carga da bateria.").size(12.).color(TEXT_MUTED));}
+                    if !mic && ep.is_l80{ui.label(RichText::new("O receptor do L80 não informa a carga da bateria.").size(12.).color(TEXT_MUTED));}
                 }else{
-                    ui.label("Nenhuma saída disponível. Conecte o receptor ou selecione uma saída no Windows.");
+                    ui.label(if mic{"Nenhum microfone ativo. Conecte um dispositivo de entrada no Windows."}else{"Nenhuma saída disponível. Conecte o receptor ou selecione uma saída no Windows."});
                 }
             });
         });
         ui.add_space(8.);
-        // Render & Capture columns
-        let renders = self.audio_snapshot.render_endpoints.clone();
-        let captures = self.audio_snapshot.capture_endpoints.clone();
-
         ui.columns(2, |cols| {
-            // === LEFT: OUTPUTS (L80 + FxSound + Others) ===
-            card_frame().show(&mut cols[0], |ui| {
-                section_header(
-                    ui,
-                    "Todas as saídas",
-                    "Volume e balanço por dispositivo.",
-                );
-
-                if renders.is_empty() {
-                    ui.label(RichText::new("Nenhuma saída de áudio ativa detectada.").color(TEXT_MUTED));
+            card_frame().show(&mut cols[0],|ui|{
+                ui.set_min_width(ui.available_width());
+                section_header(ui,if mic{"Outros microfones"}else{"Outras saídas"},"");
+                if endpoints.len()<=1{
+                    ui.label(RichText::new("Nenhum outro dispositivo disponível.").color(TEXT_MUTED));
                 }
-
-                for ep in &renders {
-                    self.render_endpoint_card(ui, ep);
-                    ui.add_space(6.0);
+                for ep in endpoints.iter().filter(|ep|target.is_none_or(|main|main.id!=ep.id)){
+                    self.render_endpoint_card(ui,ep);
+                    ui.add_space(6.);
                 }
-
             });
-
-            // === RIGHT: MICROPHONES + PER-PROFILE AUDIO AUTOMATION ===
             cols[1].vertical(|ui| {
-                card_frame().show(ui, |ui| {
-                    section_header(
-                        ui,
-                        "Microfones",
-                        "Ajuste o nível de entrada e acompanhe o sinal.",
-                    );
-                    if captures.is_empty() {
-                        ui.label(
-                            RichText::new("Nenhum microfone ativo detectado.").color(TEXT_MUTED),
-                        );
-                    }
-                    for ep in &captures {
-                        self.render_endpoint_card(ui, ep);
-                        ui.add_space(6.0);
-                    }
-                });
-
-                ui.add_space(12.0);
-
                 // Per-Profile Audio Automation Card
                 card_frame().show(ui, |ui| {
                     section_header(
@@ -334,7 +321,7 @@ impl VirgoProApp {
             ui.add_space(6.0);
 
             ui.horizontal_wrapped(|ui| {
-                let mute_label=if ep.muted{"Mudo"}else{"Ativo"};
+                let mute_label = if ep.muted { "Mudo" } else { "Ativo" };
                 if ui
                     .add(egui::Button::new(mute_label).selected(ep.muted).small())
                     .clicked()
@@ -362,7 +349,9 @@ impl VirgoProApp {
                     let mut agc = agc_on;
                     if ui
                         .checkbox(&mut agc, "HW AGC")
-                        .on_hover_text("Controle de Ganho Automático direto no hardware USB (IDeviceTopology)")
+                        .on_hover_text(
+                            "Controle de Ganho Automático direto no hardware USB (IDeviceTopology)",
+                        )
                         .changed()
                     {
                         let _ = self.cmd_tx.send(WorkerCmd::AudioSetEndpointAgc {
@@ -379,12 +368,13 @@ impl VirgoProApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
                         RichText::new(format!(
-                            "Balanço L/R ({:.0}% / {:.0}%):",
+                            "E/D  {:.0}% / {:.0}%",
                             ep.left_percent, ep.right_percent
                         ))
                         .size(11.5)
                         .color(TEXT_MUTED),
                     );
+                    ui.spacing_mut().slider_width = (ui.available_width() - 85.).clamp(85., 200.);
                     let mut bal = compute_balance(ep);
                     let r = ui.add(
                         egui::Slider::new(&mut bal, -1.0..=1.0)
@@ -433,8 +423,7 @@ fn short_endpoint_label(name: &str) -> String {
 }
 
 fn draw_vu_meter(ui: &mut egui::Ui, peak: f32, height: f32) {
-    let (rect, _) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
     let p = ui.painter_at(rect);
     p.rect_filled(rect, CornerRadius::same(3), BG_SURFACE_ALT);
 
@@ -448,10 +437,7 @@ fn draw_vu_meter(ui: &mut egui::Ui, peak: f32, height: f32) {
         } else {
             ACCENT_EMERALD
         };
-        let fill_rect = Rect::from_min_max(
-            rect.min,
-            egui::pos2(rect.min.x + fill_w, rect.max.y),
-        );
+        let fill_rect = Rect::from_min_max(rect.min, egui::pos2(rect.min.x + fill_w, rect.max.y));
         p.rect_filled(fill_rect, CornerRadius::same(3), fill_col);
     }
 }

@@ -1,77 +1,143 @@
 use eframe::egui::{self, Color32, RichText};
 
 use crate::app::theme::{
-    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT_AMBER,
-    ACCENT, ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, TEXT_MUTED,
-    TEXT_PRIMARY,
+    card_frame, pill_badge, primary_button, section_header, sub_card_frame, ACCENT, ACCENT_AMBER,
+    ACCENT_EMERALD, ACCENT_ROSE, ACCENT_VIOLET, TEXT_MUTED, TEXT_PRIMARY,
 };
 use crate::app::worker::WorkerCmd;
 use crate::app::VirgoProApp;
 use crate::mouse_protocol::{
-    DPI_MAX, DPI_MIN, DPI_STAGE_COUNT, MOUSE_BUTTON_NAMES, MOUSE_BUTTON_PRESETS,
-    MousePollingRate, SLEEP_OPTIONS_MIN,
+    MousePollingRate, DPI_MAX, DPI_MIN, DPI_STAGE_COUNT, MOUSE_BUTTON_NAMES, MOUSE_BUTTON_PRESETS,
+    SLEEP_OPTIONS_MIN,
 };
 
 impl VirgoProApp {
     pub(in crate::app) fn render_mouse_tab(&mut self, ui: &mut egui::Ui) {
-        ui.columns(2,|cols|{
-            if let Some(button)=crate::app::models::device_view(&mut cols[0],&mut self.studio.mouse,&mut self.studio.cache,Some(self.studio.button)){
-                self.studio.button=button;
+        ui.columns(2, |cols| {
+            if let Some(button) = crate::app::models::device_view(
+                &mut cols[0],
+                &mut self.studio.mouse,
+                &mut self.studio.cache,
+                false,
+                Some(self.studio.button),
+            ) {
+                self.studio.button = button;
             }
-            card_frame().show(&mut cols[1],|ui|{
+            card_frame().show(&mut cols[1], |ui| {
                 ui.set_min_height(237.);
-                ui.horizontal(|ui|{
-                    section_header(ui,"Botões","Escolha um botão no modelo ou na lista.");
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
-                        if ui.button(if self.mouse_connected{"Sincronizar"}else{"Conectar"}).clicked(){
-                            let _=self.cmd_tx.send(if self.mouse_connected{WorkerCmd::MouseRefresh}else{WorkerCmd::MouseConnect});
+                ui.horizontal(|ui| {
+                    section_header(ui, "Botões", "Escolha um botão no modelo ou na lista.");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .button(if self.mouse_connected {
+                                "Sincronizar"
+                            } else {
+                                "Conectar"
+                            })
+                            .clicked()
+                        {
+                            let _ = self.cmd_tx.send(if self.mouse_connected {
+                                WorkerCmd::MouseRefresh
+                            } else {
+                                WorkerCmd::MouseConnect
+                            });
                         }
                     });
                 });
-                let i=self.studio.button;
-                ui.horizontal_wrapped(|ui|{
-                    egui::ComboBox::from_id_salt("button").width(165.).selected_text(MOUSE_BUTTON_NAMES[i]).show_ui(ui,|ui|{
-                        for (id,name) in MOUSE_BUTTON_NAMES.iter().enumerate(){
-                            if ui.selectable_value(&mut self.studio.button,id,*name).clicked(){
-                                self.studio.mouse=egui::Vec2::ZERO;
+                let i = self.studio.button;
+                ui.horizontal_wrapped(|ui| {
+                    egui::ComboBox::from_id_salt("button")
+                        .width(165.)
+                        .selected_text(MOUSE_BUTTON_NAMES[i])
+                        .show_ui(ui, |ui| {
+                            for (id, name) in MOUSE_BUTTON_NAMES.iter().enumerate() {
+                                if ui
+                                    .selectable_value(&mut self.studio.button, id, *name)
+                                    .clicked()
+                                {
+                                    self.studio.mouse = egui::Vec2::ZERO;
+                                }
                             }
-                        }
-                    });
+                        });
                     ui.label("→");
-                    let i=self.studio.button;
-                    egui::ComboBox::from_id_salt("mapping").width(161.).truncate().selected_text(self.mouse_buttons[i].preset_label()).show_ui(ui,|ui|{
-                        for preset in MOUSE_BUTTON_PRESETS{
-                            if ui.selectable_value(&mut self.mouse_buttons[i],preset.binding,preset.label).changed() && self.mouse_connected{
-                                let _=self.cmd_tx.send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
+                    let i = self.studio.button;
+                    egui::ComboBox::from_id_salt("mapping")
+                        .width(161.)
+                        .truncate()
+                        .selected_text(self.mouse_buttons[i].preset_label())
+                        .show_ui(ui, |ui| {
+                            for preset in MOUSE_BUTTON_PRESETS {
+                                if ui
+                                    .selectable_value(
+                                        &mut self.mouse_buttons[i],
+                                        preset.binding,
+                                        preset.label,
+                                    )
+                                    .changed()
+                                    && self.mouse_connected
+                                {
+                                    let _ = self
+                                        .cmd_tx
+                                        .send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
+                                }
                             }
-                        }
-                    });
+                        });
                 });
-                ui.horizontal_wrapped(|ui|{
-                    if primary_button(ui,self.mouse_connected,"Gravar botões").clicked(){
-                        let _=self.cmd_tx.send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
+                ui.horizontal_wrapped(|ui| {
+                    if primary_button(ui, self.mouse_connected, "Gravar botões").clicked() {
+                        let _ = self
+                            .cmd_tx
+                            .send(WorkerCmd::MouseWriteButtons(self.mouse_buttons));
                     }
-                    if ui.add_enabled(self.mouse_connected,egui::Button::new("Restaurar botões")).clicked(){
-                        let _=self.cmd_tx.send(WorkerCmd::MouseResetButtons);
+                    if ui
+                        .add_enabled(self.mouse_connected, egui::Button::new("Restaurar botões"))
+                        .clicked()
+                    {
+                        let _ = self.cmd_tx.send(WorkerCmd::MouseResetButtons);
                     }
                 });
                 ui.separator();
-                let battery=match self.mouse_battery{
-                    Some(b) if b.charging=>format!("{}% · carregando",b.percent),
-                    Some(b)=>format!("{}%",b.percent),
-                    None=>"—".to_string(),
+                let battery = match self.mouse_battery {
+                    Some(b) if b.charging => format!("{}% · carregando", b.percent),
+                    Some(b) => format!("{}%", b.percent),
+                    None => "—".to_string(),
                 };
-                ui.horizontal_wrapped(|ui|{
-                    for (label,value) in [("Bateria",battery),("DPI",self.mouse_config.active_dpi().to_string()),("Frequência",format!("{} Hz",self.mouse_config.polling_rate().hz())),("LOD",format!("{} mm",self.mouse_config.lod_mm()))]{
-                        ui.vertical(|ui|{
-                            ui.spacing_mut().item_spacing.y=2.;
+                ui.horizontal_wrapped(|ui| {
+                    for (label, value) in [
+                        ("Bateria", battery),
+                        ("DPI", self.mouse_config.active_dpi().to_string()),
+                        (
+                            "Frequência",
+                            format!("{} Hz", self.mouse_config.polling_rate().hz()),
+                        ),
+                        ("LOD", format!("{} mm", self.mouse_config.lod_mm())),
+                    ] {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.;
                             ui.label(RichText::new(label).color(TEXT_MUTED));
-                            ui.label(RichText::new(if self.mouse_connected{value}else{"—".into()}).monospace().size(16.).color(TEXT_PRIMARY));
+                            ui.label(
+                                RichText::new(if self.mouse_connected {
+                                    value
+                                } else {
+                                    "—".into()
+                                })
+                                .monospace()
+                                .size(16.)
+                                .color(TEXT_PRIMARY),
+                            );
                         });
                         ui.add_space(12.);
                     }
                 });
-                ui.label(RichText::new(if self.mouse_connected{"As alterações são enviadas ao mouse automaticamente."}else{"Conecte o mouse para enviar alterações."}).size(12.).color(TEXT_MUTED));
+                ui.label(
+                    RichText::new(if self.mouse_connected {
+                        "As alterações são enviadas ao mouse automaticamente."
+                    } else {
+                        "Conecte o mouse para enviar alterações."
+                    })
+                    .size(12.)
+                    .color(TEXT_MUTED),
+                );
             });
         });
         ui.add_space(8.);
